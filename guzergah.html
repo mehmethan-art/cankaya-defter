@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Güzergah · Çankaya Asansör</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f4f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="lib/ortak.css?v=1">
+<style>
+  .hafta-ust{display:flex;align-items:center;gap:8px;margin:12px 0 8px}
+  .hafta-ust .etiket{font-weight:600;font-size:15px}
+  .ok{width:42px;height:42px;border-radius:50%;border:1px solid var(--cizgi);background:var(--kart);cursor:pointer;font-size:18px;line-height:1;flex:none}
+  .bugun-d{margin-left:auto}
+  .gunler{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .gun{border:1px solid var(--cizgi);background:var(--kart);border-radius:14px;padding:8px 0 7px;cursor:pointer;text-align:center}
+  .gun .ad{font-size:12px;color:var(--soluk);text-transform:uppercase;letter-spacing:.04em}
+  .gun .no{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin:1px 0 3px}
+  .gun .say{height:16px;font-size:12px;font-weight:700;color:var(--turuncu-koyu)}
+  .gun.bugunku .no{color:var(--turuncu-koyu)}
+  .gun[aria-pressed=true]{background:var(--koyu);border-color:var(--koyu);color:#fff}
+  .gun[aria-pressed=true] .ad,.gun[aria-pressed=true] .say,.gun[aria-pressed=true] .no{color:#fff}
+  .gun[aria-pressed=true] .say{color:var(--turuncu)}
+  .gosterim{display:flex;gap:8px;margin:12px 0 0}
+  .gosterim .cip{flex:1;text-align:center;padding:9px 8px;font-size:14px;min-height:42px}
+  .gun-baslik{display:flex;align-items:center;gap:10px;margin:18px 0 10px;flex-wrap:wrap}
+  .gun-baslik h2{margin:0;font-size:20px}
+  .gun-baslik .not{font-size:13px;color:var(--soluk)}
+  .gun-baslik .kucuk-dugme{margin-left:auto}
+  .durak{display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:10px;align-items:start;padding:12px}
+  .durak .no{width:34px;height:34px;border-radius:50%;background:var(--koyu);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums}
+  .durak.yapildi .no{background:var(--tamam)}
+  .durak.iptal{opacity:.55}
+  .durak.iptal .ad{text-decoration:line-through}
+  .durak .saat{font-variant-numeric:tabular-nums;font-weight:600;color:var(--turuncu-koyu);margin-right:2px}
+  .sira{display:flex;flex-direction:column;gap:6px}
+  .sira button{width:44px;height:38px;border:1px solid var(--cizgi);border-radius:10px;background:#fff;cursor:pointer;font-size:15px;color:var(--soluk)}
+  .sira button:disabled{opacity:.3}
+  .kart.durak{cursor:default}
+  .durak .tikla{cursor:pointer;min-width:0}
+  .durumlar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .durumlar .cip{text-align:center;padding:10px 4px;font-size:14px}
+  .durumlar .cip[data-d="Yapıldı"][aria-pressed=true]{background:var(--tamam);border-color:var(--tamam)}
+  .durumlar .cip[data-d="İptal"][aria-pressed=true]{background:#555;border-color:#555}
+  .durumlar .cip[data-d="Ertelendi"][aria-pressed=true]{background:var(--uyari);border-color:var(--uyari)}
+  .bina-sec{position:relative}
+  .oneriler{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--cizgi);border-radius:12px;box-shadow:0 8px 24px rgba(18,24,32,.12);z-index:3;max-height:260px;overflow-y:auto}
+  .oneriler button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--cizgi);background:none;padding:11px 12px;cursor:pointer}
+  .oneriler button:first-child{border-top:0}
+  .oneriler button span{display:block;font-size:13px;color:var(--soluk)}
+  .secili-bina{display:flex;align-items:center;gap:10px;border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;background:#f8f9fa}
+  .secili-bina div{flex:1;min-width:0}
+  .secili-bina span{display:block;font-size:13px;color:var(--soluk)}
+  .defter-kutu{background:var(--turuncu-acik);border-radius:12px;padding:12px 14px;margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .defter-kutu span{flex:1;min-width:180px;font-size:15px;color:var(--turuncu-koyu)}
+</style>
+</head>
+<body>
+
+<div id="ana" hidden>
+  <div class="kap">
+    <header>
+      <div>
+        <a class="geri-menu" href="./">‹ MENÜ</a>
+        <h1>Güzergah<span class="tazele" id="tazele" hidden>güncelleniyor…</span></h1>
+      </div>
+      <button class="kim" id="kimDugme" type="button"></button>
+    </header>
+    <div class="hafta-ust">
+      <button class="ok" id="geri" type="button" aria-label="Önceki hafta">‹</button>
+      <span class="etiket" id="haftaEtiket"></span>
+      <button class="ok" id="ileri" type="button" aria-label="Sonraki hafta">›</button>
+      <button class="kucuk-dugme bugun-d" id="bugunDugme" type="button">Bugün</button>
+    </div>
+    <div class="gunler" id="gunler"></div>
+    <div class="gosterim" role="group" aria-label="Gösterilen duraklar">
+      <button type="button" class="cip" id="gHerkes">Tüm ekip</button>
+      <button type="button" class="cip" id="gBen">Sadece benim</button>
+    </div>
+    <div class="gun-baslik"><h2 id="gunBaslik"></h2><span class="not" id="gunNot"></span><a class="kucuk-dugme" id="rota" target="_blank" rel="noopener" hidden>🗺️ Günün rotası</a></div>
+    <div class="liste" id="liste"></div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="yeniDugme" type="button">+ Durak ekle</button></div></div>
+</div>
+
+<div class="katman" id="formKatman" hidden>
+  <div class="ust"><div class="kap"><h2 id="formBaslik">Yeni durak</h2><button class="kucuk-dugme" type="button" id="formKapat">Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div id="fHata" class="hata-kutu" hidden></div>
+    <div class="blok" id="durumBlok" hidden>
+      <span class="bas" id="durumBas">Durum</span>
+      <div class="durumlar" id="durumlar" role="group" aria-labelledby="durumBas"></div>
+      <div class="defter-kutu" id="defterKutu" hidden><span id="defterYazi">İş bitti mi? Binanın defterine de işleyin.</span><button type="button" class="kucuk-dugme" id="defterDugme">Bina defterine işle</button></div>
+      <div class="baglantilar" id="fBaglanti"></div>
+      <div class="iz" id="fIz"></div>
+    </div>
+    <div class="blok">
+      <div class="alan yan">
+        <div><label class="bas" for="fTarih">Gün</label><input type="date" id="fTarih"></div>
+        <div><label class="bas" for="fSaat">Saat <small>(isteğe bağlı)</small></label><input type="time" id="fSaat" step="900"></div>
+      </div>
+    </div>
+    <div class="blok">
+      <div class="alan">
+        <label class="bas" for="fBinaAra">Bina</label>
+        <div id="seciliBina" class="secili-bina" hidden><div><b id="sbAd"></b><span id="sbAdres"></span></div><button type="button" class="kucuk-dugme" id="sbDegistir">Değiştir</button></div>
+        <div class="bina-sec" id="binaSec">
+          <input type="search" id="fBinaAra" placeholder="Bina adıyla ara…" autocomplete="off">
+          <div class="oneriler" id="oneriler" hidden></div>
+        </div>
+        <div class="bilgi" id="binaBilgi">Defterde olmayan bir adrese gidiliyorsa aşağıya yazın.</div>
+      </div>
+      <div class="alan" id="serbestAlan">
+        <label class="bas" for="fYer">Yer adı <small>(defterde yoksa)</small></label>
+        <input type="text" id="fYer" autocapitalize="words" placeholder="Ör. Yeni keşif — Ahmet Bey">
+      </div>
+      <div class="alan">
+        <label class="bas" for="fAdres">Adres</label>
+        <textarea id="fAdres" placeholder="Mahalle, cadde/sokak, numara" style="min-height:64px"></textarea>
+      </div>
+    </div>
+    <div class="blok">
+      <div class="alan"><span class="bas" id="isBas">Yapılacak iş</span><div class="cipler" id="isler" role="group" aria-labelledby="isBas"></div></div>
+      <div class="alan"><span class="bas">Gidecek ekip <small>(birden fazla seçilebilir)</small></span><div class="cipler" id="personel"></div></div>
+      <div class="alan"><label class="bas" for="fNot">Not</label><textarea id="fNot" placeholder="Arıza tarifi, anahtar kimde, parça götürülecek…"></textarea></div>
+      <button type="button" class="tehlike" id="silDugme" hidden>Durağı sil</button>
+    </div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="kaydetDugme" type="button">Kaydet</button></div></div>
+</div>
+
+<script src="lib/ayar.js?v=1"></script>
+<script src="lib/ortak.js?v=1"></script>
+<script>
+{
+  const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
+  const ISLER = ['Bakım', 'Arıza', 'Onarım', 'Revizyon', 'Periyodik kontrol', 'Keşif', 'Montaj', 'Tahsilat', 'Diğer'];
+  const IS_SINIF = { 'Bakım': 't-bakim', 'Arıza': 't-ariza', 'Onarım': 't-onarim', 'Revizyon': 't-revizyon', 'Periyodik kontrol': 't-kontrol', 'Tahsilat': 't-tahsilat' };
+  const DEFTER_TUR = { 'Bakım': 'Aylık bakım', 'Arıza': 'Arıza', 'Onarım': 'Onarım / parça', 'Revizyon': 'Revizyon', 'Periyodik kontrol': 'Periyodik kontrol', 'Tahsilat': 'Tahsilat / makbuz' };
+  const DURUMLAR = ['Planlandı', 'Yapıldı', 'Ertelendi', 'İptal'];
+
+  const s = {
+    haftaBas: CA.pazartesi(new Date()), secili: CA.bugun(), hafta: {}, sadeceBen: CA.oku('ca_g_ben') === '1',
+    binalar: CA.jsonOku('ca_binalar', []), d: null, fBina: null, fIs: '', fPersonel: [], fDurum: 'Planlandı'
+  };
+  try { const o = CA.jsonOku('ca_g_onbellek', null); if (o && o.hafta === CA.ymd(s.haftaBas)) s.hafta[o.hafta] = o.duraklar; } catch (e) {}
+
+  function kimYaz() { $('kimDugme').innerHTML = esc(durum.kim ? durum.kim.split(' ')[0] : '?') + ' <b>▾</b>'; ciz(); }
+  $('kimDugme').addEventListener('click', CA.kimSor);
+
+  /* ---------- Hafta ---------- */
+  const anahtar = () => CA.ymd(s.haftaBas);
+  function haftaYukle(sessiz) {
+    const a = anahtar(), bit = CA.ymd(CA.gunEkle(s.haftaBas, 6));
+    if (!sessiz) ciz();
+    $('tazele').hidden = false;
+    return sor({ islem: 'guzergah', bas: a, bit: bit }).then(r => {
+      s.hafta[a] = r.duraklar;
+      if (a === CA.ymd(CA.pazartesi(new Date()))) CA.yaz('ca_g_onbellek', JSON.stringify({ hafta: a, duraklar: r.duraklar }));
+      if (a === anahtar()) ciz();
+    }).catch(e => tost(e.message, true)).finally(() => { $('tazele').hidden = true; });
+  }
+  function binalariYukle() { return sor({ islem: 'binalar' }).then(r => { s.binalar = r.binalar; CA.yaz('ca_binalar', JSON.stringify(r.binalar)); }).catch(() => {}); }
+  const benim = d => (d.personel || []).includes(durum.kim);
+  function gunDuraklari(g) { return (s.hafta[anahtar()] || []).filter(d => d.tarih === g && (!s.sadeceBen || benim(d))).sort((a, b) => (Number(a.sira) || 0) - (Number(b.sira) || 0)); }
+
+  function ciz() {
+    const a = anahtar(), bit = CA.gunEkle(s.haftaBas, 6);
+    const ay = (d) => CA.AYLAR[d.getMonth()];
+    $('haftaEtiket').textContent = s.haftaBas.getDate() + (s.haftaBas.getMonth() !== bit.getMonth() ? ' ' + ay(s.haftaBas) : '') + ' – ' + bit.getDate() + ' ' + ay(bit);
+    const bugun = CA.bugun();
+    $('gunler').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
+      const d = CA.gunEkle(s.haftaBas, i), y = CA.ymd(d), n = s.hafta[a] ? gunDuraklari(y).filter(x => x.durum !== 'İptal').length : 0;
+      return '<button type="button" class="gun' + (y === bugun ? ' bugunku' : '') + '" data-g="' + y + '" aria-pressed="' + (y === s.secili) + '" aria-label="' + esc(CA.uzunTarih(y)) + (n ? ', ' + n + ' durak' : '') + '">' +
+        '<div class="ad">' + CA.GUN_KISA[d.getDay()] + '</div><div class="no">' + d.getDate() + '</div><div class="say">' + (n || '') + '</div></button>';
+    }).join('');
+    $('gHerkes').setAttribute('aria-pressed', !s.sadeceBen); $('gBen').setAttribute('aria-pressed', s.sadeceBen);
+    $('gunBaslik').textContent = s.secili === bugun ? 'Bugün' : CA.uzunTarih(s.secili);
+    $('gunNot').textContent = s.secili === bugun ? CA.uzunTarih(s.secili) : '';
+    const el = $('liste');
+    if (!s.hafta[a]) { el.innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; $('rota').hidden = true; return; }
+    const l = gunDuraklari(s.secili);
+    const adresli = l.filter(d => d.durum !== 'İptal' && d.durum !== 'Yapıldı' && d.adres);
+    $('rota').hidden = !adresli.length;
+    if (adresli.length) $('rota').href = 'https://www.google.com/maps/dir/' + adresli.map(d => encodeURIComponent(d.adres + (/ankara/i.test(d.adres) ? '' : ', Ankara'))).join('/');
+    if (!l.length) { el.innerHTML = '<div class="bos"><b>Bu gün için durak yok</b>' + (s.sadeceBen ? 'Size atanmış durak yok. “Tüm ekip”e bakın.' : '“Durak ekle” ile güzergaha ekleyin.') + '</div>'; return; }
+    const tumu = (s.hafta[a] || []).filter(d => d.tarih === s.secili).sort((x, y) => (Number(x.sira) || 0) - (Number(y.sira) || 0));
+    el.innerHTML = l.map((d, i) => {
+      const k = tumu.indexOf(d);
+      return '<div class="kart durak' + (d.durum === 'Yapıldı' ? ' yapildi' : '') + (d.durum === 'İptal' ? ' iptal' : '') + '" data-id="' + esc(d.id) + '">' +
+        '<span class="no">' + (d.durum === 'Yapıldı' ? '✓' : i + 1) + '</span>' +
+        '<div class="tikla" role="button" tabindex="0"><div class="bas-satir">' + (d.saat ? '<span class="saat">' + esc(d.saat) + '</span>' : '') + '<span class="ad">' + esc(d.yer || d.adres) + '</span></div>' +
+        (d.adres && d.yer ? '<div class="ikincil-yazi">' + esc(d.adres) + '</div>' : '') +
+        (d.not ? '<div class="metin">' + esc(d.not) + '</div>' : '') +
+        '<div class="alt">' + (d.is ? '<span class="rozet ' + (IS_SINIF[d.is] || '') + '">' + esc(d.is) + '</span>' : '') +
+        (d.personel || []).map(p => '<span class="rozet kisi">' + esc(p) + '</span>').join('') +
+        (d.durum !== 'Planlandı' ? '<span class="rozet ' + (d.durum === 'Yapıldı' ? 'tamam' : d.durum === 'İptal' ? 'iptal' : 'uyari') + '">' + esc(d.durum) + '</span>' : '') +
+        (d.kayitId ? '<span class="rozet kisi">📒 Deftere işlendi</span>' : '') + '</div></div>' +
+        (s.sadeceBen ? '<span></span>' : '<div class="sira"><button type="button" data-y="-1" aria-label="Yukarı al"' + (k === 0 ? ' disabled' : '') + '>▲</button><button type="button" data-y="1" aria-label="Aşağı al"' + (k === tumu.length - 1 ? ' disabled' : '') + '>▼</button></div>') +
+        '</div>';
+    }).join('');
+  }
+  $('gunler').addEventListener('click', e => { const g = e.target.closest('.gun'); if (g) { s.secili = g.dataset.g; ciz(); } });
+  function haftaGit(n) { s.haftaBas = CA.gunEkle(s.haftaBas, 7 * n); s.secili = CA.ymd(n > 0 ? s.haftaBas : CA.gunEkle(s.haftaBas, 0)); haftaYukle(); }
+  $('geri').addEventListener('click', () => haftaGit(-1));
+  $('ileri').addEventListener('click', () => haftaGit(1));
+  $('bugunDugme').addEventListener('click', () => { const yeni = CA.pazartesi(new Date()); const ayni = CA.ymd(yeni) === anahtar(); s.haftaBas = yeni; s.secili = CA.bugun(); ayni ? ciz() : haftaYukle(); });
+  $('gHerkes').addEventListener('click', () => { s.sadeceBen = false; CA.yaz('ca_g_ben', ''); ciz(); });
+  $('gBen').addEventListener('click', () => { s.sadeceBen = true; CA.yaz('ca_g_ben', '1'); ciz(); });
+
+  $('liste').addEventListener('click', e => {
+    const kart = e.target.closest('.durak'); if (!kart) return;
+    const d = (s.hafta[anahtar()] || []).find(x => x.id === kart.dataset.id); if (!d) return;
+    const y = e.target.closest('.sira button');
+    if (y) return siraDegistir(d, Number(y.dataset.y));
+    if (e.target.closest('.tikla')) formAc(d);
+  });
+  $('liste').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tikla')) { e.preventDefault(); e.target.click(); } });
+
+  function siraDegistir(d, yon) {
+    const l = (s.hafta[anahtar()] || []).filter(x => x.tarih === d.tarih).sort((a, b) => (Number(a.sira) || 0) - (Number(b.sira) || 0));
+    const i = l.indexOf(d), j = i + yon; if (j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]]; l.forEach((x, k) => { x.sira = String(k + 1); });
+    ciz();
+    sor({ islem: 'siraKaydet', tarih: d.tarih, sira: l.map(x => x.id) }).catch(e => { tost(e.message, true); haftaYukle(true); });
+  }
+
+  /* ---------- Form ---------- */
+  function formAc(d) {
+    s.d = d; $('formBaslik').textContent = d ? 'Durak' : 'Yeni durak'; $('fHata').hidden = true;
+    $('fTarih').value = d ? d.tarih : s.secili; $('fSaat').value = d ? d.saat : '';
+    s.fBina = d && d.binaId ? (s.binalar.find(b => b.id === d.binaId) || { id: d.binaId, ad: d.yer, adres: d.adres }) : null;
+    $('fYer').value = d && !d.binaId ? d.yer : ''; $('fAdres').value = d ? d.adres : ''; $('fNot').value = d ? d.not : '';
+    s.fIs = d ? d.is : ''; s.fPersonel = d ? (d.personel || []).slice() : [durum.kim].filter(Boolean); s.fDurum = d ? d.durum || 'Planlandı' : 'Planlandı';
+    $('durumBlok').hidden = !d; $('silDugme').hidden = !d;
+    $('fIz').textContent = d ? 'Açan: ' + (d.acan || '—') + ' · ' + d.olusturma + (d.guncelleyen ? ' · Son değiştiren: ' + d.guncelleyen + ' · ' + d.guncelleme : '') : '';
+    $('fBaglanti').innerHTML = d && d.adres ? '<a href="' + esc(CA.haritaLink(d.adres)) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '';
+    $('fBinaAra').value = ''; $('oneriler').hidden = true;
+    binaCiz(); isCiz(); personelCiz(); durumCiz();
+    katmanAc('formKatman');
+  }
+  $('yeniDugme').addEventListener('click', () => formAc(null));
+  $('formKapat').addEventListener('click', katmanKapat);
+
+  function binaCiz() {
+    const b = s.fBina;
+    $('seciliBina').hidden = !b; $('binaSec').hidden = !!b; $('serbestAlan').hidden = !!b; $('binaBilgi').hidden = !!b;
+    if (b) { $('sbAd').textContent = b.ad; $('sbAdres').textContent = [b.adres, b.semt].filter(Boolean).join(' · '); }
+  }
+  const kucuk = t => String(t || '').toLocaleLowerCase('tr');
+  $('fBinaAra').addEventListener('input', () => {
+    const q = kucuk($('fBinaAra').value.trim()), o = $('oneriler');
+    if (!q) { o.hidden = true; return; }
+    const l = s.binalar.filter(b => kucuk([b.ad, b.adres, b.semt].join(' ')).includes(q)).slice(0, 8);
+    o.innerHTML = l.length ? l.map(b => '<button type="button" data-id="' + esc(b.id) + '"><b>' + esc(b.ad) + '</b><span>' + esc([b.adres, b.semt].filter(Boolean).join(' · ')) + '</span></button>').join('')
+      : '<button type="button" disabled><span>Defterde bulunamadı. Aşağıya yer adı ve adres yazın.</span></button>';
+    o.hidden = false;
+  });
+  $('oneriler').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    s.fBina = s.binalar.find(x => x.id === b.dataset.id);
+    $('fAdres').value = [s.fBina.adres, s.fBina.semt].filter(Boolean).join(', '); $('oneriler').hidden = true; binaCiz();
+  });
+  $('sbDegistir').addEventListener('click', () => { s.fBina = null; binaCiz(); setTimeout(() => $('fBinaAra').focus(), 50); });
+
+  function isCiz() { $('isler').innerHTML = ISLER.map(t => '<button type="button" class="cip" data-t="' + t + '" aria-pressed="' + (s.fIs === t) + '">' + t + '</button>').join(''); }
+  $('isler').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.fIs = s.fIs === c.dataset.t ? '' : c.dataset.t; isCiz(); } });
+  function personelCiz() {
+    const l = Array.from(new Set(durum.personel.concat(s.fPersonel)));
+    $('personel').innerHTML = l.map(a => '<button type="button" class="cip" data-a="' + esc(a) + '" aria-pressed="' + s.fPersonel.includes(a) + '">' + esc(a) + '</button>').join('');
+  }
+  $('personel').addEventListener('click', e => { const c = e.target.closest('.cip'); if (!c) return; const a = c.dataset.a; s.fPersonel = s.fPersonel.includes(a) ? s.fPersonel.filter(x => x !== a) : s.fPersonel.concat(a); personelCiz(); });
+  function durumCiz() {
+    $('durumlar').innerHTML = DURUMLAR.map(t => '<button type="button" class="cip" data-d="' + t + '" aria-pressed="' + (s.fDurum === t) + '">' + t + '</button>').join('');
+    const d = s.d;
+    $('defterKutu').hidden = !(d && d.binaId && s.fDurum === 'Yapıldı' && !d.kayitId);
+  }
+  $('durumlar').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.fDurum = c.dataset.d; durumCiz(); } });
+
+  function formVerisi() {
+    return { id: s.d ? s.d.id : '', tarih: $('fTarih').value, saat: $('fSaat').value, binaId: s.fBina ? s.fBina.id : '',
+      yer: s.fBina ? s.fBina.ad : $('fYer').value.trim(), adres: $('fAdres').value.trim(), is: s.fIs, personel: s.fPersonel, not: $('fNot').value.trim(), durum: s.fDurum };
+  }
+  function kaydet() {
+    const hata = m => { $('fHata').hidden = false; $('fHata').textContent = m; $('formKatman').scrollTop = 0; return Promise.reject(new Error(m)); };
+    const v = formVerisi();
+    if (!v.tarih) return hata('Günü seçin.');
+    if (!v.yer && !v.adres) return hata('Bina seçin ya da adres yazın.');
+    const d = $('kaydetDugme'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+    return sor({ islem: 'durakKaydet', veri: v, istekId: s.d ? '' : CA.istekId(v) }).then(r => {
+      const a = anahtar();
+      if (s.hafta[a]) { s.hafta[a] = s.hafta[a].filter(x => x.id !== r.durak.id); if (r.durak.tarih >= a && r.durak.tarih <= CA.ymd(CA.gunEkle(s.haftaBas, 6))) s.hafta[a].push(r.durak); }
+      s.secili = r.durak.tarih;
+      if (r.durak.tarih < a || r.durak.tarih > CA.ymd(CA.gunEkle(s.haftaBas, 6))) { s.haftaBas = CA.pazartesi(CA.tarih(r.durak.tarih)); haftaYukle(); } else ciz();
+      return r.durak;
+    }).catch(e => { $('fHata').hidden = false; $('fHata').textContent = e.message; throw e; })
+      .finally(() => { d.disabled = false; d.textContent = 'Kaydet'; });
+  }
+  $('kaydetDugme').addEventListener('click', () => kaydet().then(() => { tost('Kaydedildi'); katmanKapat(); }).catch(() => {}));
+  $('defterDugme').addEventListener('click', () => {
+    kaydet().then(d => {
+      CA.yaz('ca_aktar', JSON.stringify({ binaId: d.binaId, durakId: d.id, tarih: d.tarih, tur: DEFTER_TUR[d.is] || '', yapan: d.personel, aciklama: d.not }));
+      location.href = 'binalar.html';
+    }).catch(() => {});
+  });
+  let silOnay = 0;
+  $('silDugme').addEventListener('click', () => {
+    const b = $('silDugme');
+    if (Date.now() - silOnay > 4000) { silOnay = Date.now(); b.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { b.textContent = 'Durağı sil'; }, 4000); return; }
+    b.disabled = true;
+    sor({ islem: 'durakSil', id: s.d.id }).then(() => { s.hafta[anahtar()] = (s.hafta[anahtar()] || []).filter(x => x.id !== s.d.id); ciz(); tost('Silindi'); katmanKapat(); })
+      .catch(e => tost(e.message, true)).finally(() => { b.disabled = false; b.textContent = 'Durağı sil'; });
+  });
+
+  CA.onPersonel = () => { if (!$('formKatman').hidden) personelCiz(); };
+  CA.basla('Güzergah', () => { $('ana').hidden = false; kimYaz(); haftaYukle(); binalariYukle(); }, kimYaz);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) haftaYukle(true); });
+  setInterval(() => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) haftaYukle(true); }, 60000);
+}
+</script>
+</body>
+</html>

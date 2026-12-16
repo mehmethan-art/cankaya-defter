@@ -1,0 +1,230 @@
+/* Çankaya Asansör Defter — sunucu (Google Apps Script)
+   Bu dosya, defterin kayıtlarını tuttuğu Google E-Tablosu'na bağlı Apps Script projesine yapıştırılır.
+   İlk kurulumda düzenleyicide "kurulum" işlevini bir kez çalıştırın: sayfaları, fotoğraf klasörünü ve ekip kodunu oluşturur.
+   Sonra Dağıt → Yeni dağıtım → Web uygulaması (Çalıştıran: Ben, Erişim: Herkes). */
+
+const SAYFALAR = {
+  Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi'],
+  Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
+  Guzergah: ['id', 'tarih', 'sira', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'kayitId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
+  Personel: ['ad'],
+  Fotolar:  ['istekId', 'dosyaId', 'tarih'],
+  Ayarlar:  ['anahtar', 'deger']
+};
+const JSON_ALANLAR = { asansorler: 1, fotolar: 1, yapan: 1, personel: 1 };
+
+/* ---------- Kurulum (bir kez, düzenleyiciden) ---------- */
+function kurulum() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.rename('Çankaya Asansör Defter');
+  Object.keys(SAYFALAR).forEach(ad => {
+    let s = ss.getSheetByName(ad);
+    if (!s) s = ss.insertSheet(ad);
+    const b = SAYFALAR[ad];
+    s.getRange(1, 1, 1, b.length).setValues([b]).setFontWeight('bold');
+    s.setFrozenRows(1);
+    s.getRange(1, 1, s.getMaxRows(), b.length).setNumberFormat('@');   // tarihler metin kalsın, Sheets dönüştürmesin
+  });
+  const ilk = ss.getSheetByName('Sayfa1') || ss.getSheetByName('Sheet1');
+  if (ilk && ss.getSheets().length > 1) ss.deleteSheet(ilk);
+
+  if (!ayar('KOD')) ayarYaz('KOD', String(Math.floor(100000 + Math.random() * 900000)));
+  if (!ayar('FOTO_KLASOR')) {
+    const ara = DriveApp.getRootFolder().getFoldersByName('Claude');
+    const claude = ara.hasNext() ? ara.next() : DriveApp.getRootFolder().createFolder('Claude');
+    DriveApp.getFileById(ss.getId()).moveTo(claude);
+    const k = claude.createFolder('Çankaya Asansör Defter — Fotoğraflar');
+    ayarYaz('FOTO_KLASOR', k.getId());
+  }
+  Logger.log('Ekip kodu: ' + ayar('KOD'));
+}
+
+/* ---------- Giriş noktası ---------- */
+function doPost(e) {
+  let g;
+  try { g = JSON.parse(e.postData.contents); } catch (x) { return cevap({ ok: false, hata: 'Geçersiz istek' }); }
+  if (!g || String(g.kod || '') !== String(ayar('KOD'))) return cevap({ ok: false, kodHatali: true, hata: 'Ekip kodu hatalı.' });
+  const islemler = { giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
+  const f = islemler[g.islem];
+  if (!f) return cevap({ ok: false, hata: 'Bilinmeyen işlem' });
+  const yazma = /Kaydet|Ekle|Sil|Yukle/.test(g.islem);
+  const kilit = LockService.getScriptLock();
+  try {
+    if (yazma) kilit.waitLock(25000);
+    const r = f(g) || {};
+    r.ok = true;
+    return cevap(r);
+  } catch (x) {
+    return cevap({ ok: false, hata: x && x.message ? x.message : String(x) });
+  } finally {
+    if (yazma) try { kilit.releaseLock(); } catch (x) {}
+  }
+}
+function doGet() { return cevap({ ok: true, ad: 'Çankaya Asansör Defter' }); }
+function cevap(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/* ---------- Tablo yardımcıları ---------- */
+function sayfa(ad) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ad); }
+function tablo(ad) {
+  const s = sayfa(ad), b = SAYFALAR[ad], n = s.getLastRow() - 1;
+  if (n < 1) return [];
+  return s.getRange(2, 1, n, b.length).getValues().map((r, i) => {
+    const o = { _satir: i + 2 };
+    b.forEach((k, j) => { let v = r[j]; if (v instanceof Date) v = Utilities.formatDate(v, 'Europe/Istanbul', 'yyyy-MM-dd'); o[k] = JSON_ALANLAR[k] ? jsonOku(v) : String(v); });
+    return o;
+  });
+}
+function jsonOku(v) { if (!v) return []; try { return JSON.parse(v); } catch (x) { return []; } }
+function satirYaz(ad, o) {
+  const s = sayfa(ad), b = SAYFALAR[ad];
+  const r = b.map(k => { const v = o[k]; return JSON_ALANLAR[k] ? JSON.stringify(v || []) : (v == null ? '' : String(v)); });
+  if (o._satir) s.getRange(o._satir, 1, 1, b.length).setValues([r]);
+  else { s.appendRow(r); o._satir = s.getLastRow(); }
+  return o;
+}
+function temiz(o) { const x = Object.assign({}, o); delete x._satir; delete x.istekId; return x; }
+function simdi() { return Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd HH:mm'); }
+function yeniId(on) { return on + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function ayar(k) {
+  const s = sayfa('Ayarlar'); if (!s || s.getLastRow() < 2) return '';
+  const v = s.getRange(2, 1, s.getLastRow() - 1, 2).getValues().find(r => r[0] === k);
+  return v ? String(v[1]) : '';
+}
+function ayarYaz(k, v) {
+  const s = sayfa('Ayarlar'), n = s.getLastRow();
+  if (n >= 2) { const r = s.getRange(2, 1, n - 1, 1).getValues().findIndex(x => x[0] === k); if (r >= 0) { s.getRange(r + 2, 2).setValue(v); return; } }
+  s.appendRow([k, v]);
+}
+function personelListe() { return tablo('Personel').map(p => p.ad).filter(Boolean).sort((a, b) => a.localeCompare(b, 'tr')); }
+
+/* ---------- İşlemler ---------- */
+function giris() { return { personel: personelListe() }; }
+
+function personelEkle(g) {
+  const ad = String(g.ad || '').trim().replace(/\s+/g, ' ');
+  if (!ad) throw new Error('Ad boş olamaz.');
+  const var_ = personelListe().some(x => x.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'));
+  if (!var_) sayfa('Personel').appendRow([ad]);
+  return { personel: personelListe() };
+}
+
+function binalar() {
+  const k = tablo('Kayitlar').filter(x => x.silindi !== '1');
+  const son = {}, say = {};
+  k.forEach(x => {
+    say[x.binaId] = (say[x.binaId] || 0) + 1;
+    if (!son[x.binaId] || x.tarih > son[x.binaId].tarih) son[x.binaId] = { tarih: x.tarih, tur: x.tur };
+  });
+  const liste = tablo('Binalar').filter(b => b.silindi !== '1').map(b => Object.assign(temiz(b), { sonKayit: son[b.id] || null, kayitSay: say[b.id] || 0 }));
+  liste.sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+  return { binalar: liste, personel: personelListe() };
+}
+
+function binaKaydet(g) {
+  const v = g.veri || {};
+  if (!String(v.ad || '').trim()) throw new Error('Bina adı boş olamaz.');
+  const t = tablo('Binalar');
+  let o = v.id ? t.find(x => x.id === v.id) : null;
+  const alanlar = ['ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'silindi'];
+  if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
+  else {
+    o = { id: yeniId('b'), acan: g.kim || '', olusturma: simdi() };
+    alanlar.forEach(k => { o[k] = v[k] == null ? '' : v[k]; });
+  }
+  satirYaz('Binalar', o);
+  return { bina: temiz(o) };
+}
+
+function kayitlar(g) {
+  const l = tablo('Kayitlar').filter(x => x.binaId === g.binaId && x.silindi !== '1').map(temiz);
+  l.sort((a, b) => (b.tarih + b.olusturma).localeCompare(a.tarih + a.olusturma));
+  return { kayitlar: l };
+}
+
+function kayitKaydet(g) {
+  const v = g.veri || {};
+  if (!v.binaId) throw new Error('Bina seçilmedi.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tarih || '')) throw new Error('Tarih eksik.');
+  if (!v.tur) throw new Error('İşlem türünü seçin.');
+  const t = tablo('Kayitlar');
+  if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { kayit: temiz(ayni) }; }
+  let o = v.id ? t.find(x => x.id === v.id) : null;
+  const alanlar = ['binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId'];
+  if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
+  else {
+    o = { id: yeniId('k'), acan: g.kim || '', olusturma: simdi(), istekId: g.istekId || '' };
+    alanlar.forEach(k => { o[k] = v[k] == null ? '' : v[k]; });
+  }
+  satirYaz('Kayitlar', o);
+  if (o.durakId) {                                   // güzergahtan gelen kayıt: durağı bu kayda bağla ve "Yapıldı" yap
+    const d = tablo('Guzergah').find(x => x.id === o.durakId);
+    if (d) { d.kayitId = o.id; if (d.durum !== 'İptal') d.durum = 'Yapıldı'; d.guncelleyen = g.kim || ''; d.guncelleme = simdi(); satirYaz('Guzergah', d); }
+  }
+  return { kayit: temiz(o) };
+}
+
+function kayitSil(g) {
+  const o = tablo('Kayitlar').find(x => x.id === g.id);
+  if (!o) throw new Error('Kayıt bulunamadı.');
+  o.silindi = '1'; o.guncelleyen = g.kim || ''; o.guncelleme = simdi();
+  satirYaz('Kayitlar', o);
+  return {};
+}
+
+function fotoYukle(g) {
+  const t = tablo('Fotolar');
+  if (g.istekId) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { id: ayni.dosyaId }; }
+  const m = String(g.veri || '').match(/^data:(image\/[a-z]+);base64,(.+)$/);
+  if (!m) throw new Error('Fotoğraf okunamadı.');
+  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'foto-' + Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyyMMdd-HHmmss') + '.jpg');
+  const f = DriveApp.getFolderById(ayar('FOTO_KLASOR')).createFile(blob);
+  sayfa('Fotolar').appendRow([g.istekId || '', f.getId(), simdi()]);
+  return { id: f.getId() };
+}
+
+function foto(g) {
+  const f = DriveApp.getFileById(g.id);
+  const b = f.getBlob();
+  return { veri: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+}
+
+function guzergah(g) {
+  const l = tablo('Guzergah').filter(x => x.silindi !== '1' && x.tarih >= g.bas && x.tarih <= g.bit).map(temiz);
+  l.sort((a, b) => a.tarih === b.tarih ? (Number(a.sira) || 0) - (Number(b.sira) || 0) : a.tarih.localeCompare(b.tarih));
+  return { duraklar: l, personel: personelListe() };
+}
+
+function durakKaydet(g) {
+  const v = g.veri || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tarih || '')) throw new Error('Gün seçilmedi.');
+  if (!String(v.yer || v.adres || '').trim()) throw new Error('Bina ya da adres girin.');
+  const t = tablo('Guzergah');
+  if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { durak: temiz(ayni) }; }
+  let o = v.id ? t.find(x => x.id === v.id) : null;
+  const alanlar = ['tarih', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum'];
+  if (o) {
+    if (o.tarih !== v.tarih) o.sira = String(sonSira(t, v.tarih) + 1);
+    alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi();
+  } else {
+    o = { id: yeniId('d'), sira: String(sonSira(t, v.tarih) + 1), acan: g.kim || '', olusturma: simdi(), istekId: g.istekId || '', kayitId: '' };
+    alanlar.forEach(k => { o[k] = v[k] == null ? '' : v[k]; });
+    if (!o.durum) o.durum = 'Planlandı';
+  }
+  satirYaz('Guzergah', o);
+  return { durak: temiz(o) };
+}
+function sonSira(t, tarih) { return t.filter(x => x.tarih === tarih && x.silindi !== '1').reduce((m, x) => Math.max(m, Number(x.sira) || 0), 0); }
+
+function durakSil(g) {
+  const o = tablo('Guzergah').find(x => x.id === g.id);
+  if (!o) throw new Error('Durak bulunamadı.');
+  o.silindi = '1'; o.guncelleyen = g.kim || ''; o.guncelleme = simdi();
+  satirYaz('Guzergah', o);
+  return {};
+}
+
+function siraKaydet(g) {
+  const t = tablo('Guzergah');
+  (g.sira || []).forEach((id, i) => { const o = t.find(x => x.id === id); if (o && String(o.sira) !== String(i + 1)) { o.sira = String(i + 1); satirYaz('Guzergah', o); } });
+  return {};
+}

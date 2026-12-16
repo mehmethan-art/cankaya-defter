@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bina Defteri · Çankaya Asansör</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f4f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="lib/ortak.css?v=1">
+<style>
+  .bina-ust{display:flex;gap:6px;align-items:center}
+  .son{font-size:14px;margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .son .bos-yazi{color:var(--soluk)}
+  .bina-bilgi .satir{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--cizgi);font-size:15px}
+  .bina-bilgi .satir:first-of-type{border-top:0;padding-top:0}
+  .bina-bilgi .satir b{flex:none;width:96px;color:var(--soluk);font-weight:500;font-size:14px}
+  .bina-bilgi .satir span{min-width:0;overflow-wrap:anywhere;white-space:pre-line}
+  .asansorler{display:flex;flex-direction:column;gap:6px}
+  .asansor-satir{border:1px solid var(--cizgi);border-radius:14px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative}
+  .asansor-satir .tam{grid-column:1/-1}
+  .asansor-satir input,.asansor-satir select{min-height:46px;padding:10px}
+  .asansor-sil{position:absolute;top:-10px;right:-8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--cizgi);background:#fff;color:var(--soluk);font-size:17px;cursor:pointer}
+  .filtreler{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .filtreler::-webkit-scrollbar{display:none}
+  .filtreler .cip{flex:none;padding:8px 13px;font-size:14px;min-height:38px}
+  .kayit .tarih{font-weight:700;font-variant-numeric:tabular-nums}
+  .kayit .ekip{font-size:14px;color:var(--soluk);margin-top:6px;font-style:italic;white-space:pre-line}
+  .kayit .ekip b{font-style:normal}
+  .ozet-sayi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+  .ozet-sayi div{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;padding:10px 12px}
+  .ozet-sayi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+  .ozet-sayi span{font-size:13px;color:var(--soluk)}
+  .durum-yazi{font-size:15px;color:var(--soluk);margin-top:10px;min-height:22px}
+  .tutar-satir{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tik{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
+  .tik input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--koyu);flex:none}
+  .gizli-not{background:#f6f7f8;border-radius:12px;padding:10px 12px;font-size:14px;color:var(--soluk);margin-top:8px}
+  /* PDF sayfaları (ekran dışında çizilir) */
+  .r-kok{position:fixed;left:-20000px;top:0;width:794px}
+  .r-sayfa{width:794px;height:1123px;background:#fff;color:#121820;display:flex;flex-direction:column;padding:46px 52px 30px;font:13px/1.45 Inter,Arial,sans-serif;overflow:hidden}
+  .r-bas{display:flex;align-items:center;gap:14px;padding-bottom:16px;border-bottom:3px solid #F09E40}
+  .r-bas img{width:44px;height:44px}
+  .r-bas .f{font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .r-bas .k{font-size:11px;color:#59636b}
+  .r-bas .sag{margin-left:auto;text-align:right;font-size:11px;color:#59636b}
+  .r-bas.mini{padding-bottom:10px;border-bottom-width:2px}
+  .r-bas.mini img{width:28px;height:28px}
+  .r-bas.mini .f{font-size:14px}
+  .r-govde{flex:1;overflow:hidden;padding-top:18px}
+  .r-baslik{font-size:24px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+  .r-alt-baslik{font-size:13px;color:#59636b;margin:0 0 16px}
+  .r-kutular{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .r-kutu{background:#f3f4f5;border-radius:8px;padding:10px 12px}
+  .r-kutu b{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#59636b;font-weight:600;margin-bottom:3px}
+  .r-sayilar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .r-sayilar span{border:1px solid #e4e7e9;border-radius:6px;padding:6px 10px;font-size:12px}
+  .r-sayilar span b{font-size:15px;margin-right:4px}
+  .r-tablo-bas,.r-satir{display:grid;grid-template-columns:86px 112px 1fr 100px;gap:12px}
+  .r-tablo-bas{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#59636b;font-weight:600;padding:0 0 6px;border-bottom:1px solid #121820}
+  .r-satir{padding:9px 0;border-bottom:1px solid #e4e7e9}
+  .r-satir .tt{text-align:right;font-variant-numeric:tabular-nums}
+  .r-satir .is{font-weight:600}
+  .r-satir .k2{color:#59636b;font-size:11px}
+  .r-satir .ac{white-space:pre-line;overflow-wrap:anywhere}
+  .r-foto{margin:0 0 16px;text-align:center}
+  .r-foto img{max-width:100%;max-height:440px;border-radius:6px;border:1px solid #e4e7e9}
+  .r-foto div{font-size:11px;color:#59636b;margin-top:5px}
+  .r-ek-baslik{font-size:16px;font-weight:600;margin:0 0 12px}
+  .r-alt{display:flex;justify-content:space-between;font-size:10px;color:#59636b;border-top:1px solid #e4e7e9;padding-top:8px}
+</style>
+</head>
+<body>
+
+<div id="ana" hidden>
+  <div class="kap">
+    <header>
+      <div>
+        <a class="geri-menu" href="./">‹ MENÜ</a>
+        <h1>Bina Defteri<span class="tazele" id="tazele" hidden>güncelleniyor…</span></h1>
+      </div>
+      <button class="kim" id="kimDugme" type="button"></button>
+    </header>
+    <div class="arama">
+      <input type="search" id="ara" placeholder="Bina, adres ya da yönetici ara" autocomplete="off" aria-label="Bina ara">
+      <button type="button" class="temizle" id="araTemizle" aria-label="Aramayı temizle" hidden>×</button>
+    </div>
+    <div class="liste" id="binaListe"><div class="yukleniyor">Yükleniyor…</div></div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="binaEkleDugme" type="button">+ Bina ekle</button></div></div>
+</div>
+
+<!-- Bina sayfası -->
+<div class="katman" id="binaKatman" hidden>
+  <div class="ust"><div class="kap"><button class="kucuk-dugme" type="button" data-kapat>‹ Binalar</button><h2 id="bAd"></h2><button class="kucuk-dugme" type="button" id="bDuzenle">Düzenle</button></div></div>
+  <div class="kap form-govde">
+    <div class="blok bina-bilgi" id="bBilgi"></div>
+    <div class="ozet-sayi" id="bOzet"></div>
+    <div class="filtreler" id="bFiltre" role="group" aria-label="İşlem türüne göre süz"></div>
+    <div class="liste" id="kayitListe"></div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="kayitEkleDugme" type="button">+ Kayıt ekle</button><button class="koyu-dugme" id="raporDugme" type="button">Yöneticiye gönder</button></div></div>
+</div>
+
+<!-- Bina formu -->
+<div class="katman" id="binaForm" hidden>
+  <div class="ust"><div class="kap"><h2 id="bfBaslik">Yeni bina</h2><button class="kucuk-dugme" type="button" data-kapat>Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div id="bfHata" class="hata-kutu" hidden></div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="bfAd">Bina adı</label><input type="text" id="bfAd" autocapitalize="words" placeholder="Ör. Gül Apartmanı, Park Vadi Sitesi B Blok"></div>
+      <div class="alan"><label class="bas" for="bfAdres">Adres</label><textarea id="bfAdres" placeholder="Mahalle, cadde/sokak, numara"></textarea></div>
+      <div class="alan"><label class="bas" for="bfSemt">Semt / ilçe</label><input type="text" id="bfSemt" autocapitalize="words" placeholder="Anıttepe, Bahçelievler, Çukurambar…"></div>
+    </div>
+    <div class="blok">
+      <h3>Bina yöneticisi</h3>
+      <div class="alan"><label class="bas" for="bfYonetici">Adı</label><input type="text" id="bfYonetici" autocapitalize="words"></div>
+      <div class="alan"><label class="bas" for="bfTel">Telefonu</label><input type="tel" id="bfTel" inputmode="tel" placeholder="05xx xxx xx xx"><div class="bilgi">Rapor ve WhatsApp özeti bu numaraya gider.</div></div>
+    </div>
+    <div class="blok">
+      <h3>Asansörler</h3>
+      <div class="asansorler" id="bfAsansorler"></div>
+      <button type="button" class="ikincil" id="bfAsansorEkle" style="margin-top:10px">+ Asansör ekle</button>
+    </div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="bfSozlesme">Bakım sözleşmesi <small>(isteğe bağlı)</small></label><textarea id="bfSozlesme" placeholder="Başlangıç tarihi, aylık bakım günü, ücret…"></textarea></div>
+      <div class="alan"><label class="bas" for="bfNot">Ekip notu <small>(rapora girmez)</small></label><textarea id="bfNot" placeholder="Makine dairesi anahtarı kapıcıda, otopark girişi arkadan…"></textarea></div>
+    </div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="bfKaydet" type="button">Kaydet</button></div></div>
+</div>
+
+<!-- Kayıt formu -->
+<div class="katman" id="kayitForm" hidden>
+  <div class="ust"><div class="kap"><h2 id="kfBaslik">Yeni kayıt</h2><button class="kucuk-dugme" type="button" data-kapat>Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div id="kfHata" class="hata-kutu" hidden></div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="kfTarih">Tarih</label><input type="date" id="kfTarih"></div>
+      <div class="alan"><span class="bas" id="kfTurBas">Ne yapıldı?</span><div class="cipler" id="kfTurler" role="group" aria-labelledby="kfTurBas"></div></div>
+      <div class="alan" id="kfAsansorAlan"><label class="bas" for="kfAsansor">Asansör</label><select id="kfAsansor"></select></div>
+      <div class="alan" id="kfEtiketAlan" hidden><span class="bas" id="kfEtiketBas">Kontrol etiketi</span><div class="cipler" id="kfEtiketler" role="group" aria-labelledby="kfEtiketBas"></div></div>
+    </div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="kfAciklama">Yapılan iş</label><textarea id="kfAciklama" placeholder="Fren, kapı kilitleri ve halatlar kontrol edildi, kuyu temizlendi…"></textarea><div class="bilgi">Yöneticiye giden raporda bu yazı görünür.</div></div>
+      <div class="alan"><label class="bas" for="kfParcalar">Değişen parçalar <small>(isteğe bağlı)</small></label><textarea id="kfParcalar" placeholder="Kat kapısı kilidi (2. kat), kabin aydınlatması…" style="min-height:60px"></textarea></div>
+      <div class="alan tutar-satir">
+        <div><label class="bas" for="kfTutar">Tutar ₺ <small>(varsa)</small></label><input type="text" id="kfTutar" inputmode="decimal" placeholder="0"></div>
+        <div><label class="bas" for="kfMakbuz">Makbuz / fatura no</label><input type="text" id="kfMakbuz" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="blok">
+      <div class="alan"><span class="bas">Yapan <small>(birden fazla seçilebilir)</small></span><div class="cipler" id="kfYapan"></div></div>
+    </div>
+    <div class="blok">
+      <span class="bas">Fotoğraflar ve makbuzlar <small>(isteğe bağlı)</small></span>
+      <div class="fotolar" id="kfFotolar"></div>
+      <div class="foto-ekle"><button type="button" id="kfCek">📷 Çek</button><button type="button" id="kfGaleri">🖼️ Galeri</button></div>
+      <input type="file" id="kfDosya" accept="image/*" multiple hidden>
+      <input type="file" id="kfKamera" accept="image/*" capture="environment" hidden>
+    </div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="kfEkip">Ekip notu <small>(rapora girmez, sadece ekip görür)</small></label><textarea id="kfEkip" style="min-height:60px"></textarea></div>
+      <div class="iz" id="kfIz"></div>
+      <button type="button" class="tehlike" id="kfSil" hidden>Kaydı sil</button>
+    </div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="kfKaydet" type="button">Kaydet</button></div></div>
+</div>
+
+<!-- Yöneticiye rapor -->
+<div class="katman" id="raporKatman" hidden>
+  <div class="ust"><div class="kap"><h2>Yöneticiye gönder</h2><button class="kucuk-dugme" type="button" data-kapat>Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div class="blok">
+      <span class="bas" id="rDonemBas">Hangi dönem?</span>
+      <div class="cipler" id="rDonem" role="group" aria-labelledby="rDonemBas"></div>
+      <div class="bilgi" id="rSay"></div>
+    </div>
+    <div class="blok">
+      <label class="tik"><input type="checkbox" id="rFoto" checked><span>Fotoğraf ve makbuzlar rapora eklensin</span></label>
+      <div class="gizli-not">Ekip notları ve bina notu rapora girmez.</div>
+    </div>
+    <button type="button" class="ana-dugme" id="rPdf">PDF hazırla ve gönder</button>
+    <button type="button" class="ikincil" id="rTekrar" style="margin-top:10px" hidden>Hazır PDF'i gönder</button>
+    <div class="durum-yazi" id="rDurum" role="status" aria-live="polite"></div>
+    <div class="blok" style="margin-top:8px">
+      <span class="bas">Kısa yazılı özet</span>
+      <div class="bilgi" style="margin:0 0 10px">PDF açamayan yöneticiye WhatsApp'tan düz yazı olarak gider.</div>
+      <div class="baglantilar" style="margin-top:0"><a id="rWa" href="#" target="_blank" rel="noopener">WhatsApp'ta aç</a><button type="button" id="rKopyala">Metni kopyala</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="lib/ayar.js?v=1"></script>
+<script src="lib/ortak.js?v=1"></script>
+<script>
+{
+  const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
+  const TURLER = [
+    ['Aylık bakım', 't-bakim'], ['Arıza', 't-ariza'], ['Onarım / parça', 't-onarim'], ['Revizyon', 't-revizyon'],
+    ['Periyodik kontrol', 't-kontrol'], ['Tahsilat / makbuz', 't-tahsilat'], ['Not', 't-not']
+  ];
+  const TUR_SINIF = Object.fromEntries(TURLER);
+  const ETIKETLER = ['Yeşil', 'Mavi', 'Sarı', 'Kırmızı'];
+  const ASANSOR_TIP = ['Elektrikli', 'Hidrolik', 'Yük asansörü', 'Sedye / engelli', 'Diğer'];
+  const DONEMLER = [['3', 'Son 3 ay'], ['6', 'Son 6 ay'], ['12', 'Son 12 ay'], ['yil', 'Bu yıl'], ['hepsi', 'Tümü']];
+  const FIRMA = { ad: 'Çankaya Asansör', adres: 'Anıttepe Mah. Turgut Reis Cad. No: 59/2 Çankaya / Ankara', tel: '0312 495 44 40', web: 'cankayaasansor.com' };
+
+  const s = {
+    binalar: CA.jsonOku('ca_binalar', []), ara: '',
+    bina: null, kayitlar: {}, filtre: '',
+    bf: null, asansorler: [],
+    kf: null, kfFotolar: [], kfTur: '', kfEtiket: '', kfYapan: [],
+    donem: '12', pdf: null
+  };
+
+  /* ---------- Bina listesi ---------- */
+  function kimYaz() { $('kimDugme').innerHTML = esc(durum.kim ? durum.kim.split(' ')[0] : '?') + ' <b>▾</b>'; }
+  $('kimDugme').addEventListener('click', CA.kimSor);
+
+  function binalariYukle() {
+    $('tazele').hidden = false;
+    return sor({ islem: 'binalar' }).then(r => {
+      s.binalar = r.binalar; CA.yaz('ca_binalar', JSON.stringify(r.binalar));
+      listeCiz(); if (s.bina) { const b = s.binalar.find(x => x.id === s.bina.id); if (b) { s.bina = b; binaBilgiCiz(); } }
+    }).catch(e => tost(e.message, true)).finally(() => { $('tazele').hidden = true; });
+  }
+  const kucuk = t => String(t || '').toLocaleLowerCase('tr');
+  function listeCiz() {
+    const q = kucuk(s.ara.trim());
+    const l = s.binalar.filter(b => !q || kucuk([b.ad, b.adres, b.semt, b.yonetici].join(' ')).includes(q));
+    const el = $('binaListe');
+    if (!s.binalar.length) { el.innerHTML = '<div class="bos"><b>Henüz bina yok</b>Aşağıdaki “Bina ekle” ile ilk binayı açın.</div>'; return; }
+    if (!l.length) { el.innerHTML = '<div class="bos"><b>Bulunamadı</b>Başka bir kelimeyle arayın.</div>'; return; }
+    el.innerHTML = l.map(b => {
+      const n = (b.asansorler || []).length;
+      const son = b.sonKayit ? '<span class="rozet ' + (TUR_SINIF[b.sonKayit.tur] || '') + '">' + esc(b.sonKayit.tur) + '</span><span>' + esc(CA.kisaTarih(b.sonKayit.tarih)) + '</span>' : '<span class="bos-yazi">Henüz kayıt yok</span>';
+      return '<button type="button" class="kart" data-id="' + esc(b.id) + '"><div class="bas-satir"><span class="ad">' + esc(b.ad) + '</span>' +
+        (n > 1 ? '<span class="rozet kisi">' + n + ' asansör</span>' : '') + '</div>' +
+        '<div class="ikincil-yazi">' + esc([b.adres, b.semt].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="son">' + son + (b.kayitSay ? '<span class="bos-yazi">· ' + b.kayitSay + ' kayıt</span>' : '') + '</div></button>';
+    }).join('');
+  }
+  $('binaListe').addEventListener('click', e => { const k = e.target.closest('.kart'); if (k) binaAc(k.dataset.id); });
+  $('ara').addEventListener('input', () => { s.ara = $('ara').value; $('araTemizle').hidden = !s.ara; listeCiz(); });
+  $('araTemizle').addEventListener('click', () => { $('ara').value = ''; s.ara = ''; $('araTemizle').hidden = true; listeCiz(); $('ara').focus(); });
+  document.querySelectorAll('[data-kapat]').forEach(b => b.addEventListener('click', katmanKapat));
+
+  /* ---------- Bina sayfası ---------- */
+  function binaAc(id) {
+    s.bina = s.binalar.find(x => x.id === id); if (!s.bina) return;
+    s.filtre = ''; binaBilgiCiz(); katmanAc('binaKatman', () => { s.bina = null; listeCiz(); });
+    kayitlariYukle();
+  }
+  function binaBilgiCiz() {
+    const b = s.bina; $('bAd').textContent = b.ad;
+    const satir = (k, v) => v ? '<div class="satir"><b>' + k + '</b><span>' + esc(v) + '</span></div>' : '';
+    const as = (b.asansorler || []).map(a => [a.ad, a.tip, a.kapasite, a.durak ? a.durak + ' durak' : '', a.tescil ? 'No ' + a.tescil : ''].filter(Boolean).join(' · ')).join('\n');
+    const tel = CA.telTemiz(b.yoneticiTel);
+    $('bBilgi').innerHTML = satir('Adres', [b.adres, b.semt].filter(Boolean).join(', ')) + satir('Yönetici', [b.yonetici, b.yoneticiTel].filter(Boolean).join(' · ')) +
+      satir('Asansörler', as) + satir('Sözleşme', b.sozlesme) + satir('Ekip notu', b.not) +
+      '<div class="baglantilar">' + (b.adres ? '<a href="' + esc(CA.haritaLink(b.adres + ' ' + (b.semt || ''))) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '') +
+      (tel ? '<a href="tel:+' + tel + '">📞 Yöneticiyi ara</a><a href="https://wa.me/' + tel + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') + '</div>';
+  }
+  function kayitlariYukle() {
+    const id = s.bina.id;
+    if (!s.kayitlar[id]) $('kayitListe').innerHTML = '<div class="yukleniyor">Kayıtlar yükleniyor…</div>';
+    kayitCiz();
+    return sor({ islem: 'kayitlar', binaId: id }).then(r => { s.kayitlar[id] = r.kayitlar; if (s.bina && s.bina.id === id) kayitCiz(); })
+      .catch(e => { tost(e.message, true); if (!s.kayitlar[id]) $('kayitListe').innerHTML = '<div class="bos"><b>Kayıtlar açılamadı</b>' + esc(e.message) + '</div>'; });
+  }
+  function kayitCiz() {
+    const l = s.kayitlar[s.bina.id]; if (!l) return;
+    const say = t => l.filter(k => k.tur === t).length;
+    const buYil = String(new Date().getFullYear());
+    $('bOzet').innerHTML = '<div><b>' + l.filter(k => k.tur === 'Aylık bakım' && k.tarih.startsWith(buYil)).length + '</b><span>Bakım (' + buYil + ')</span></div>' +
+      '<div><b>' + l.filter(k => k.tur === 'Arıza' && k.tarih.startsWith(buYil)).length + '</b><span>Arıza (' + buYil + ')</span></div>' +
+      '<div><b>' + l.length + '</b><span>Toplam kayıt</span></div>';
+    const var_ = TURLER.map(t => t[0]).filter(t => say(t));
+    $('bFiltre').innerHTML = var_.length > 1 ? ['', ...var_].map(t => '<button type="button" class="cip" data-t="' + esc(t) + '" aria-pressed="' + (s.filtre === t) + '">' + esc(t || 'Tümü') + (t ? ' ' + say(t) : '') + '</button>').join('') : '';
+    const g = l.filter(k => !s.filtre || k.tur === s.filtre);
+    $('kayitListe').innerHTML = g.length ? g.map(k => {
+      const yapan = (k.yapan || []).map(a => '<span class="rozet kisi">' + esc(a) + '</span>').join('');
+      const foto = (k.fotolar || []).length;
+      return '<button type="button" class="kart kayit" data-id="' + esc(k.id) + '"><div class="bas-satir"><span class="tarih">' + esc(CA.kisaTarih(k.tarih)) + '</span>' +
+        '<span class="rozet ' + (TUR_SINIF[k.tur] || '') + '">' + esc(k.tur) + '</span>' + (k.etiket ? '<span class="rozet">' + esc(k.etiket) + ' etiket</span>' : '') +
+        (k.asansor ? '<span class="ikincil-yazi" style="margin:0">' + esc(k.asansor) + '</span>' : '') + '</div>' +
+        (k.aciklama ? '<div class="metin">' + esc(k.aciklama) + '</div>' : '') +
+        (k.parcalar ? '<div class="metin"><b>Değişen:</b> ' + esc(k.parcalar) + '</div>' : '') +
+        (k.ekipNotu ? '<div class="ekip"><b>Ekip notu:</b> ' + esc(k.ekipNotu) + '</div>' : '') +
+        '<div class="alt">' + yapan + (k.tutar ? '<span class="rozet uyari">' + esc(CA.tl(k.tutar)) + '</span>' : '') +
+        (k.makbuzNo ? '<span class="rozet kisi">Makbuz ' + esc(k.makbuzNo) + '</span>' : '') + (foto ? '<span class="rozet kisi">📎 ' + foto + ' fotoğraf</span>' : '') + '</div></button>';
+    }).join('') : '<div class="bos"><b>Kayıt yok</b>“Kayıt ekle” ile bakım, arıza ya da makbuz girin.</div>';
+  }
+  $('bFiltre').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.filtre = c.dataset.t; kayitCiz(); } });
+  $('kayitListe').addEventListener('click', e => { const k = e.target.closest('.kart'); if (k) kayitFormAc(s.kayitlar[s.bina.id].find(x => x.id === k.dataset.id)); });
+  $('bDuzenle').addEventListener('click', () => binaFormAc(s.bina));
+  $('kayitEkleDugme').addEventListener('click', () => kayitFormAc(null));
+  $('raporDugme').addEventListener('click', raporAc);
+
+  /* ---------- Bina formu ---------- */
+  $('binaEkleDugme').addEventListener('click', () => binaFormAc(null));
+  function binaFormAc(b) {
+    s.bf = b; $('bfBaslik').textContent = b ? 'Binayı düzenle' : 'Yeni bina'; $('bfHata').hidden = true;
+    $('bfAd').value = b ? b.ad : ''; $('bfAdres').value = b ? b.adres : ''; $('bfSemt').value = b ? b.semt : '';
+    $('bfYonetici').value = b ? b.yonetici : ''; $('bfTel').value = b ? b.yoneticiTel : '';
+    $('bfSozlesme').value = b ? b.sozlesme : ''; $('bfNot').value = b ? b.not : '';
+    s.asansorler = b && b.asansorler && b.asansorler.length ? b.asansorler.map(a => Object.assign({}, a)) : [{ ad: 'Asansör', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }];
+    asansorCiz(); katmanAc('binaForm');
+    if (!b) setTimeout(() => $('bfAd').focus(), 80);
+  }
+  function asansorCiz() {
+    $('bfAsansorler').innerHTML = s.asansorler.map((a, i) =>
+      '<div class="asansor-satir" data-i="' + i + '">' +
+      '<input class="tam" type="text" data-k="ad" value="' + esc(a.ad) + '" placeholder="Adı (A Blok, Servis…)" aria-label="Asansör adı">' +
+      '<select data-k="tip" aria-label="Tipi">' + ASANSOR_TIP.map(t => '<option' + (t === a.tip ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
+      '<input type="text" data-k="kapasite" value="' + esc(a.kapasite) + '" placeholder="Kapasite (8 kişi / 630 kg)" aria-label="Kapasite">' +
+      '<input type="text" data-k="durak" inputmode="numeric" value="' + esc(a.durak) + '" placeholder="Durak sayısı" aria-label="Durak sayısı">' +
+      '<input type="text" data-k="tescil" value="' + esc(a.tescil) + '" placeholder="Tescil / seri no" aria-label="Tescil ya da seri no">' +
+      (s.asansorler.length > 1 ? '<button type="button" class="asansor-sil" aria-label="Bu asansörü çıkar">×</button>' : '') + '</div>').join('');
+  }
+  $('bfAsansorler').addEventListener('input', e => { const r = e.target.closest('.asansor-satir'); if (r && e.target.dataset.k) s.asansorler[+r.dataset.i][e.target.dataset.k] = e.target.value; });
+  $('bfAsansorler').addEventListener('change', e => { const r = e.target.closest('.asansor-satir'); if (r && e.target.dataset.k) s.asansorler[+r.dataset.i][e.target.dataset.k] = e.target.value; });
+  $('bfAsansorler').addEventListener('click', e => { if (e.target.closest('.asansor-sil')) { s.asansorler.splice(+e.target.closest('.asansor-satir').dataset.i, 1); asansorCiz(); } });
+  $('bfAsansorEkle').addEventListener('click', () => { s.asansorler.push({ ad: String.fromCharCode(65 + s.asansorler.length) + ' Blok', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }); asansorCiz(); });
+  $('bfKaydet').addEventListener('click', () => {
+    const v = { id: s.bf ? s.bf.id : '', ad: $('bfAd').value.trim(), adres: $('bfAdres').value.trim(), semt: $('bfSemt').value.trim(),
+      yonetici: $('bfYonetici').value.trim(), yoneticiTel: $('bfTel').value.trim(), sozlesme: $('bfSozlesme').value.trim(), not: $('bfNot').value.trim(),
+      asansorler: s.asansorler.filter(a => (a.ad || '').trim()).map(a => ({ ad: a.ad.trim(), tip: a.tip, kapasite: (a.kapasite || '').trim(), durak: (a.durak || '').trim(), tescil: (a.tescil || '').trim() })) };
+    if (!v.ad) { $('bfHata').hidden = false; $('bfHata').textContent = 'Bina adını yazın.'; return; }
+    const d = $('bfKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+    sor({ islem: 'binaKaydet', veri: v }).then(r => {
+      const eski = s.binalar.find(x => x.id === r.bina.id);
+      const b = Object.assign({ sonKayit: eski ? eski.sonKayit : null, kayitSay: eski ? eski.kayitSay : 0 }, r.bina);
+      s.binalar = s.binalar.filter(x => x.id !== b.id).concat(b).sort((a, c) => a.ad.localeCompare(c.ad, 'tr'));
+      CA.yaz('ca_binalar', JSON.stringify(s.binalar));
+      tost('Kaydedildi'); katmanKapat();
+      if (s.bina) { s.bina = b; binaBilgiCiz(); } else setTimeout(() => binaAc(b.id), 350);
+    }).catch(e => { $('bfHata').hidden = false; $('bfHata').textContent = e.message; })
+      .finally(() => { d.disabled = false; d.textContent = 'Kaydet'; });
+  });
+
+  /* ---------- Kayıt formu ---------- */
+  function kayitFormAc(k, on) {
+    s.kf = k; on = on || {};
+    $('kfBaslik').textContent = k ? 'Kaydı düzenle' : s.bina.ad; $('kfHata').hidden = true;
+    $('kfTarih').value = k ? k.tarih : (on.tarih || CA.bugun());
+    s.kfTur = k ? k.tur : (on.tur || ''); s.kfEtiket = k ? k.etiket : ''; s.kfYapan = k ? (k.yapan || []).slice() : (on.yapan || [durum.kim].filter(Boolean));
+    $('kfAciklama').value = k ? k.aciklama : (on.aciklama || ''); $('kfParcalar').value = k ? k.parcalar : '';
+    $('kfTutar').value = k ? k.tutar : ''; $('kfMakbuz').value = k ? k.makbuzNo : ''; $('kfEkip').value = k ? k.ekipNotu : '';
+    s.kfDurak = k ? k.durakId : (on.durakId || '');
+    const as = s.bina.asansorler || [];
+    $('kfAsansorAlan').hidden = as.length < 2;
+    $('kfAsansor').innerHTML = '<option value="">Tümü</option>' + as.map(a => '<option' + (k && k.asansor === a.ad ? ' selected' : '') + '>' + esc(a.ad) + '</option>').join('');
+    s.kfFotolar = k ? (k.fotolar || []).map(id => ({ id: id, durum: 'tamam' })) : [];
+    $('kfIz').textContent = k ? 'Açan: ' + (k.acan || '—') + ' · ' + k.olusturma + (k.guncelleyen ? ' · Son değiştiren: ' + k.guncelleyen + ' · ' + k.guncelleme : '') : '';
+    $('kfSil').hidden = !k;
+    turCiz(); yapanCiz(); fotoCiz(); katmanAc('kayitForm');
+  }
+  function turCiz() {
+    $('kfTurler').innerHTML = TURLER.map(t => '<button type="button" class="cip" data-t="' + t[0] + '" aria-pressed="' + (s.kfTur === t[0]) + '">' + t[0] + '</button>').join('');
+    $('kfEtiketAlan').hidden = s.kfTur !== 'Periyodik kontrol';
+    $('kfEtiketler').innerHTML = ETIKETLER.map(t => '<button type="button" class="cip" data-e="' + t + '" aria-pressed="' + (s.kfEtiket === t) + '">' + t + '</button>').join('');
+  }
+  $('kfTurler').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.kfTur = c.dataset.t; turCiz(); } });
+  $('kfEtiketler').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.kfEtiket = s.kfEtiket === c.dataset.e ? '' : c.dataset.e; turCiz(); } });
+  function yapanCiz() {
+    const l = Array.from(new Set(durum.personel.concat(s.kfYapan)));
+    $('kfYapan').innerHTML = l.map(a => '<button type="button" class="cip" data-a="' + esc(a) + '" aria-pressed="' + s.kfYapan.includes(a) + '">' + esc(a) + '</button>').join('');
+  }
+  $('kfYapan').addEventListener('click', e => { const c = e.target.closest('.cip'); if (!c) return; const a = c.dataset.a; s.kfYapan = s.kfYapan.includes(a) ? s.kfYapan.filter(x => x !== a) : s.kfYapan.concat(a); yapanCiz(); });
+
+  function fotoCiz() {
+    const el = $('kfFotolar'); el.innerHTML = '';
+    s.kfFotolar.forEach((f, i) => {
+      const b = document.createElement('div'); b.className = 'foto' + (f.durum === 'yukleniyor' ? ' yukleniyor' : '') + (f.durum === 'hata' ? ' hatali' : '');
+      b.setAttribute('role', 'button'); b.tabIndex = 0; b.setAttribute('aria-label', (i + 1) + '. fotoğrafı büyüt');
+      const v = f.yerel || (f.id && CA.fotoBellek[f.id]);
+      if (v) b.style.backgroundImage = 'url("' + v + '")';
+      else if (f.id) { b.textContent = '…'; CA.fotoGetir(f.id).then(x => { b.textContent = ''; b.style.backgroundImage = 'url("' + x + '")'; }).catch(() => { b.textContent = 'Açılamadı'; }); }
+      if (f.durum === 'hata') b.textContent = 'Tekrar dene';
+      b.addEventListener('click', () => { if (f.durum === 'hata') fotoGonder(f); else if (f.id) CA.buyukGoster(f.id, (i + 1) + '. fotoğraf'); });
+      const sil = document.createElement('button'); sil.type = 'button'; sil.className = 'foto-sil'; sil.textContent = '×'; sil.setAttribute('aria-label', 'Fotoğrafı çıkar');
+      sil.addEventListener('click', ev => { ev.stopPropagation(); s.kfFotolar.splice(s.kfFotolar.indexOf(f), 1); fotoCiz(); });
+      b.appendChild(sil); el.appendChild(b);
+    });
+  }
+  function fotoGonder(f) {
+    f.durum = 'yukleniyor'; fotoCiz();
+    return CA.fotoYukle(f.yerel).then(id => { f.id = id; f.durum = 'tamam'; }).catch(e => { f.durum = 'hata'; tost(e.message, true); }).finally(() => { if (!$('kayitForm').hidden) fotoCiz(); });
+  }
+  function dosyaSecildi(inp) {
+    const l = Array.from(inp.files || []); inp.value = '';
+    l.forEach(d => CA.fotoKucult(d).then(v => { const f = { yerel: v, durum: 'yukleniyor' }; s.kfFotolar.push(f); fotoGonder(f); }).catch(e => tost(e.message, true)));
+  }
+  $('kfCek').addEventListener('click', () => $('kfKamera').click());
+  $('kfGaleri').addEventListener('click', () => $('kfDosya').click());
+  $('kfKamera').addEventListener('change', e => dosyaSecildi(e.target));
+  $('kfDosya').addEventListener('change', e => dosyaSecildi(e.target));
+
+  $('kfKaydet').addEventListener('click', () => {
+    const hata = m => { $('kfHata').hidden = false; $('kfHata').textContent = m; $('kayitForm').scrollTop = 0; };
+    if (!s.kfTur) return hata('Ne yapıldığını seçin (bakım, arıza…).');
+    if (s.kfFotolar.some(f => f.durum === 'yukleniyor')) return hata('Fotoğraflar yükleniyor, birkaç saniye bekleyin.');
+    if (s.kfFotolar.some(f => f.durum === 'hata')) return hata('Yüklenemeyen fotoğraf var: üstüne dokunup tekrar deneyin ya da × ile çıkarın.');
+    const v = { id: s.kf ? s.kf.id : '', binaId: s.bina.id, tarih: $('kfTarih').value, tur: s.kfTur, etiket: s.kfTur === 'Periyodik kontrol' ? s.kfEtiket : '',
+      asansor: $('kfAsansor').value, yapan: s.kfYapan, aciklama: $('kfAciklama').value.trim(), parcalar: $('kfParcalar').value.trim(),
+      tutar: $('kfTutar').value.trim().replace(/\./g, '').replace(',', '.'), makbuzNo: $('kfMakbuz').value.trim(), ekipNotu: $('kfEkip').value.trim(),
+      fotolar: s.kfFotolar.map(f => f.id), durakId: s.kfDurak || '' };
+    if (!v.tarih) return hata('Tarihi seçin.');
+    if (v.tutar && isNaN(Number(v.tutar))) return hata('Tutar sayı olmalı (ör. 1500 ya da 1500,50).');
+    const d = $('kfKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+    sor({ islem: 'kayitKaydet', veri: v, istekId: s.kf ? '' : CA.istekId(v) }).then(r => {
+      const l = (s.kayitlar[s.bina.id] || []).filter(x => x.id !== r.kayit.id).concat(r.kayit);
+      l.sort((a, b) => (b.tarih + b.olusturma).localeCompare(a.tarih + a.olusturma));
+      s.kayitlar[s.bina.id] = l; kayitCiz(); tost('Kaydedildi'); katmanKapat(); binalariYukle();
+    }).catch(e => hata(e.message)).finally(() => { d.disabled = false; d.textContent = 'Kaydet'; });
+  });
+  let silOnay = 0;
+  $('kfSil').addEventListener('click', () => {
+    const d = $('kfSil');
+    if (Date.now() - silOnay > 4000) { silOnay = Date.now(); d.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { d.textContent = 'Kaydı sil'; }, 4000); return; }
+    d.disabled = true;
+    sor({ islem: 'kayitSil', id: s.kf.id }).then(() => {
+      s.kayitlar[s.bina.id] = s.kayitlar[s.bina.id].filter(x => x.id !== s.kf.id); kayitCiz(); tost('Silindi'); katmanKapat(); binalariYukle();
+    }).catch(e => tost(e.message, true)).finally(() => { d.disabled = false; d.textContent = 'Kaydı sil'; });
+  });
+
+  /* ---------- Yöneticiye rapor ---------- */
+  function donemBas() {
+    const b = new Date();
+    if (s.donem === 'hepsi') return '0000-00-00';
+    if (s.donem === 'yil') return b.getFullYear() + '-01-01';
+    const d = new Date(b.getFullYear(), b.getMonth() - Number(s.donem), b.getDate(), 12); return CA.ymd(d);
+  }
+  function donemYazi() {
+    const l = raporKayitlari(); if (!l.length) return '';
+    const ilk = l[l.length - 1].tarih, son = l[0].tarih;
+    return CA.kisaTarih(s.donem === 'hepsi' ? ilk : donemBas()) + ' – ' + CA.kisaTarih(CA.bugun() > son ? CA.bugun() : son);
+  }
+  function raporKayitlari() { const b = donemBas(); return (s.kayitlar[s.bina.id] || []).filter(k => k.tarih >= b); }
+  function raporAc() {
+    if (!s.kayitlar[s.bina.id]) return tost('Kayıtlar yükleniyor, birazdan tekrar deneyin.');
+    s.pdf = null; $('rTekrar').hidden = true; $('rDurum').textContent = '';
+    raporCiz(); katmanAc('raporKatman');
+  }
+  function raporCiz() {
+    $('rDonem').innerHTML = DONEMLER.map(d => '<button type="button" class="cip" data-d="' + d[0] + '" aria-pressed="' + (s.donem === d[0]) + '">' + d[1] + '</button>').join('');
+    const l = raporKayitlari(), f = l.reduce((n, k) => n + (k.fotolar || []).length, 0);
+    $('rSay').textContent = l.length ? l.length + ' kayıt' + (f ? ', ' + f + ' fotoğraf' : '') + ' · ' + donemYazi() : 'Bu dönemde kayıt yok.';
+    $('rPdf').disabled = !l.length;
+    const tel = CA.telTemiz(s.bina.yoneticiTel);
+    $('rWa').href = 'https://wa.me/' + (tel || '') + '?text=' + encodeURIComponent(ozetMetni());
+  }
+  $('rDonem').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.donem = c.dataset.d; s.pdf = null; $('rTekrar').hidden = true; $('rDurum').textContent = ''; raporCiz(); } });
+  $('rFoto').addEventListener('change', () => { s.pdf = null; $('rTekrar').hidden = true; });
+  function ozetMetni() {
+    const l = raporKayitlari().slice().reverse();
+    const satir = k => '• ' + CA.kisaTarih(k.tarih) + ' — ' + k.tur + (k.etiket ? ' (' + k.etiket + ' etiket)' : '') + (k.asansor ? ' [' + k.asansor + ']' : '') +
+      (k.aciklama ? ': ' + k.aciklama.replace(/\s*\n\s*/g, '; ') : '') + (k.parcalar ? ' · Değişen: ' + k.parcalar.replace(/\s*\n\s*/g, ', ') : '') + (k.tutar ? ' · ' + CA.tl(k.tutar) : '');
+    return 'Sayın ' + (s.bina.yonetici || 'Yöneticimiz') + ',\n\n' + s.bina.ad + ' asansör kayıtları (' + donemYazi() + '):\n\n' + l.map(satir).join('\n') +
+      '\n\nÇankaya Asansör · ' + FIRMA.tel;
+  }
+  $('rKopyala').addEventListener('click', () => {
+    navigator.clipboard && navigator.clipboard.writeText(ozetMetni()).then(() => tost('Metin kopyalandı')).catch(() => tost('Kopyalanamadı', true));
+  });
+
+  function betikYukle(src) {
+    return new Promise((coz, red) => { if (document.querySelector('script[src="' + src + '"]')) return coz(); const sc = document.createElement('script'); sc.src = src; sc.onload = coz; sc.onerror = () => red(new Error('Bağlantı yavaş, PDF aracı yüklenemedi.')); document.head.appendChild(sc); });
+  }
+  let logoPng = '';
+  function logoHazirla() {
+    if (logoPng) return Promise.resolve(logoPng);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" rx="44" fill="#1A222B"/><g transform="translate(60 40) scale(1)"><path fill="#fff" fill-rule="evenodd" d="M60 6 L116 92 L4 92 Z M60 40 L92 84 L28 84 Z"/><path fill="#F09E40" d="M30 88 L90 88 L60 134 Z"/></g></svg>';
+    return new Promise(coz => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 240; c.getContext('2d').drawImage(i, 0, 0); logoPng = c.toDataURL('image/png'); coz(logoPng); }; i.onerror = () => coz(''); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  }
+  const H = esc;
+  function raporSayfalari(fotolu, fotolar) {
+    const b = s.bina, l = raporKayitlari().slice().reverse();
+    const kok = document.createElement('div'); kok.className = 'r-kok'; document.body.appendChild(kok);
+    const sayfalar = []; let g;
+    const altHtml = '<div class="r-alt"><span>' + H(FIRMA.ad) + ' · ' + H(FIRMA.adres) + ' · ' + H(FIRMA.tel) + ' · ' + H(FIRMA.web) + '</span><span class="r-no"></span></div>';
+    const tutarVar = l.some(k => k.tutar);
+    const tabloBas = () => { const d = document.createElement('div'); d.className = 'r-tablo-bas'; d.innerHTML = '<span>Tarih</span><span>İşlem</span><span>Yapılan iş</span><span style="text-align:right">' + (tutarVar ? 'Tutar' : '') + '</span>'; return d; };
+    function yeniSayfa(ilk, tablolu) {
+      const p = document.createElement('div'); p.className = 'r-sayfa';
+      p.innerHTML = (ilk
+        ? '<div class="r-bas"><img src="' + logoPng + '" alt=""><div><div class="f">' + H(FIRMA.ad) + '</div><div class="k">1977\'den beri Ankara · Montaj, bakım, revizyon</div></div><div class="sag">Rapor tarihi<br><b>' + H(CA.kisaTarih(CA.bugun())) + '</b></div></div>'
+        : '<div class="r-bas mini"><img src="' + logoPng + '" alt=""><div class="f">' + H(b.ad) + '</div><div class="sag">' + H(donemYazi()) + '</div></div>') +
+        '<div class="r-govde"></div>' + altHtml;
+      kok.appendChild(p); sayfalar.push(p); g = p.querySelector('.r-govde');
+      if (tablolu) g.appendChild(tabloBas());
+    }
+    function sigdir(el, tablolu) { g.appendChild(el); if (g.scrollHeight > g.clientHeight + 1) { g.removeChild(el); yeniSayfa(false, tablolu); g.appendChild(el); } }
+    yeniSayfa(true, false);
+    const say = {}; l.forEach(k => { say[k.tur] = (say[k.tur] || 0) + 1; });
+    const ust = document.createElement('div');
+    const as = (b.asansorler || []).map(a => [a.ad, a.tip, a.kapasite, a.durak ? a.durak + ' durak' : ''].filter(Boolean).join(' · ')).join('<br>');
+    ust.innerHTML = '<h1 class="r-baslik">' + H(b.ad) + '</h1><p class="r-alt-baslik">Asansör bakım ve servis kayıtları · ' + H(donemYazi()) + '</p>' +
+      '<div class="r-kutular"><div class="r-kutu"><b>Adres</b>' + H([b.adres, b.semt].filter(Boolean).join(', ') || '—') + '</div>' +
+      '<div class="r-kutu"><b>Bina yöneticisi</b>' + H(b.yonetici || '—') + '</div>' +
+      (as ? '<div class="r-kutu" style="grid-column:1/-1"><b>Asansörler</b>' + as.split('<br>').map(H).join('<br>') + '</div>' : '') + '</div>' +
+      '<div class="r-sayilar">' + TURLER.filter(t => say[t[0]]).map(t => '<span><b>' + say[t[0]] + '</b>' + H(t[0]) + '</span>').join('') + '</div>';
+    g.appendChild(ust); g.appendChild(tabloBas());
+    l.forEach(k => {
+      const d = document.createElement('div'); d.className = 'r-satir';
+      d.innerHTML = '<span>' + H(CA.kisaTarih(k.tarih)) + '</span>' +
+        '<span><span class="is">' + H(k.tur) + '</span>' + (k.etiket ? '<br><span class="k2">' + H(k.etiket) + ' etiket</span>' : '') + (k.asansor ? '<br><span class="k2">' + H(k.asansor) + '</span>' : '') + '</span>' +
+        '<span class="ac">' + H(k.aciklama || '') + (k.parcalar ? (k.aciklama ? '\n' : '') + 'Değişen parçalar: ' + H(k.parcalar) : '') +
+        ((k.yapan || []).length ? '\n<span class="k2">Yapan: ' + H(k.yapan.join(', ')) + '</span>' : '') + (k.makbuzNo ? '\n<span class="k2">Makbuz / fatura no: ' + H(k.makbuzNo) + '</span>' : '') + '</span>' +
+        '<span class="tt">' + (k.tutar ? H(CA.tl(k.tutar)) : '') + '</span>';
+      sigdir(d, true);
+    });
+    if (fotolu && fotolar.length) {
+      yeniSayfa(false, false);
+      const bas = document.createElement('div'); bas.className = 'r-ek-baslik'; bas.textContent = 'Ekler: fotoğraf ve makbuzlar'; g.appendChild(bas);
+      fotolar.forEach(f => {
+        const d = document.createElement('div'); d.className = 'r-foto';
+        d.innerHTML = '<img src="' + f.veri + '" alt=""><div>' + H(f.yazi) + '</div>';
+        sigdir(d, false);
+      });
+    }
+    sayfalar.forEach((p, i) => { p.querySelector('.r-no').textContent = (i + 1) + ' / ' + sayfalar.length; });
+    return { kok, sayfalar };
+  }
+  function pdfHazirla() {
+    const fotolu = $('rFoto').checked, l = raporKayitlari().slice().reverse();
+    const istek = []; l.forEach(k => (k.fotolar || []).forEach((id, i) => istek.push({ id, yazi: CA.kisaTarih(k.tarih) + ' · ' + k.tur + (k.makbuzNo ? ' · Makbuz ' + k.makbuzNo : '') + ((k.fotolar.length > 1) ? ' · ' + (i + 1) + '/' + k.fotolar.length : '') })));
+    const durumYaz = m => { $('rDurum').textContent = m; };
+    durumYaz('Hazırlanıyor…');
+    let bitti = 0;
+    const fotoAl = fotolu ? Promise.all(istek.map(f => CA.fotoGetir(f.id).then(v => { f.veri = v; durumYaz('Fotoğraflar alınıyor… ' + (++bitti) + '/' + istek.length); }).catch(() => { f.veri = ''; }))) : Promise.resolve();
+    return Promise.all([betikYukle('lib/html2canvas.min.js'), betikYukle('lib/jspdf.min.js'), logoHazirla(), fotoAl, document.fonts ? document.fonts.ready : null])
+      .then(() => {
+        const { kok, sayfalar } = raporSayfalari(fotolu, istek.filter(f => f.veri));
+        const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+        let z = Promise.resolve();
+        sayfalar.forEach((p, i) => {
+          z = z.then(() => { durumYaz('Sayfa ' + (i + 1) + '/' + sayfalar.length + ' çiziliyor…'); return window.html2canvas(p, { scale: 2, backgroundColor: '#ffffff', logging: false }); })
+            .then(c => { if (i) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 210, 297, undefined, 'FAST'); });
+        });
+        return z.then(() => { kok.remove(); const ad = (s.bina.ad + ' asansör raporu ' + CA.bugun()).replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim() + '.pdf'; return new File([pdf.output('blob')], ad, { type: 'application/pdf' }); },
+          e => { kok.remove(); throw e; });
+      });
+  }
+  function indir(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  function gonder(f) {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      return navigator.share({ files: [f], title: s.bina.ad + ' — asansör raporu' }).then(() => { $('rDurum').textContent = 'Gönderildi.'; })
+        .catch(e => {
+          if (e && e.name === 'AbortError') { $('rDurum').textContent = 'PDF hazır. Göndermek için aşağıdaki düğmeye dokunun.'; $('rTekrar').hidden = false; return; }
+          $('rDurum').textContent = 'PDF hazır. Göndermek için aşağıdaki düğmeye dokunun.'; $('rTekrar').hidden = false;
+        });
+    }
+    indir(f); $('rDurum').textContent = 'PDF indirildi. WhatsApp\'tan dosya olarak ekleyebilirsiniz.'; $('rTekrar').hidden = false;
+  }
+  $('rPdf').addEventListener('click', () => {
+    const d = $('rPdf'); d.disabled = true;
+    (s.pdf ? Promise.resolve(s.pdf) : pdfHazirla()).then(f => { s.pdf = f; return gonder(f); })
+      .catch(e => { $('rDurum').textContent = ''; tost(e.message || 'PDF hazırlanamadı', true); })
+      .finally(() => { d.disabled = false; });
+  });
+  $('rTekrar').addEventListener('click', () => s.pdf && gonder(s.pdf));
+
+  /* ---------- Güzergahtan gelen "bina defterine işle" ---------- */
+  function aktarimVarsa() {
+    const a = CA.jsonOku('ca_aktar', null); if (!a) return; CA.yaz('ca_aktar', '');
+    const b = s.binalar.find(x => x.id === a.binaId); if (!b) return tost('Bina bulunamadı', true);
+    binaAc(b.id); setTimeout(() => kayitFormAc(null, a), 300);
+  }
+
+  CA.onPersonel = () => { if (!$('kayitForm').hidden) yapanCiz(); };
+  CA.basla('Bina Defteri', () => {
+    $('ana').hidden = false; kimYaz(); listeCiz();
+    binalariYukle().then(aktarimVarsa);
+  }, kimYaz);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('ana').hidden && $('binaForm').hidden && $('kayitForm').hidden) binalariYukle(); });
+}
+</script>
+</body>
+</html>
