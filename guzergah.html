@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="lib/ortak.css?v=1">
+<link rel="stylesheet" href="lib/ortak.css?v=2">
 <style>
   .hafta-ust{display:flex;align-items:center;gap:8px;margin:12px 0 8px}
   .hafta-ust .etiket{font-weight:600;font-size:15px}
@@ -124,6 +124,10 @@
         <label class="bas" for="fAdres">Adres</label>
         <textarea id="fAdres" placeholder="Mahalle, cadde/sokak, numara" style="min-height:64px"></textarea>
       </div>
+      <div class="alan">
+        <span class="bas">Konum <small>(Google Maps)</small></span>
+        <div id="fKonum"></div>
+      </div>
     </div>
     <div class="blok">
       <div class="alan"><span class="bas" id="isBas">Yapılacak iş</span><div class="cipler" id="isler" role="group" aria-labelledby="isBas"></div></div>
@@ -136,7 +140,7 @@
 </div>
 
 <script src="lib/ayar.js?v=1"></script>
-<script src="lib/ortak.js?v=1"></script>
+<script src="lib/ortak.js?v=2"></script>
 <script>
 {
   const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
@@ -147,7 +151,7 @@
 
   const s = {
     haftaBas: CA.pazartesi(new Date()), secili: CA.bugun(), hafta: {}, sadeceBen: CA.oku('ca_g_ben') === '1',
-    binalar: CA.jsonOku('ca_binalar', []), d: null, fBina: null, fIs: '', fPersonel: [], fDurum: 'Planlandı'
+    binalar: CA.jsonOku('ca_binalar', []), d: null, fBina: null, fKonum: { konum: '', harita: '' }, konumW: null, fIs: '', fPersonel: [], fDurum: 'Planlandı'
   };
   try { const o = CA.jsonOku('ca_g_onbellek', null); if (o && o.hafta === CA.ymd(s.haftaBas)) s.hafta[o.hafta] = o.duraklar; } catch (e) {}
 
@@ -186,9 +190,9 @@
     const el = $('liste');
     if (!s.hafta[a]) { el.innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; $('rota').hidden = true; return; }
     const l = gunDuraklari(s.secili);
-    const adresli = l.filter(d => d.durum !== 'İptal' && d.durum !== 'Yapıldı' && d.adres);
+    const adresli = l.filter(d => d.durum !== 'İptal' && d.durum !== 'Yapıldı' && (d.konum || d.adres));
     $('rota').hidden = !adresli.length;
-    if (adresli.length) $('rota').href = 'https://www.google.com/maps/dir/' + adresli.map(d => encodeURIComponent(d.adres + (/ankara/i.test(d.adres) ? '' : ', Ankara'))).join('/');
+    if (adresli.length) $('rota').href = 'https://www.google.com/maps/dir/' + adresli.map(d => CA.yolHedefi(d.konum, d.adres)).join('/');
     if (!l.length) { el.innerHTML = '<div class="bos"><b>Bu gün için durak yok</b>' + (s.sadeceBen ? 'Size atanmış durak yok. “Tüm ekip”e bakın.' : '“Durak ekle” ile güzergaha ekleyin.') + '</div>'; return; }
     const tumu = (s.hafta[a] || []).filter(d => d.tarih === s.secili).sort((x, y) => (Number(x.sira) || 0) - (Number(y.sira) || 0));
     el.innerHTML = l.map((d, i) => {
@@ -197,6 +201,7 @@
         '<span class="no">' + (d.durum === 'Yapıldı' ? '✓' : i + 1) + '</span>' +
         '<div class="tikla" role="button" tabindex="0"><div class="bas-satir">' + (d.saat ? '<span class="saat">' + esc(d.saat) + '</span>' : '') + '<span class="ad">' + esc(d.yer || d.adres) + '</span></div>' +
         (d.adres && d.yer ? '<div class="ikincil-yazi">' + esc(d.adres) + '</div>' : '') +
+        (d.konum ? '<div class="ikincil-yazi">📍 Konumlu</div>' : '') +
         (d.not ? '<div class="metin">' + esc(d.not) + '</div>' : '') +
         '<div class="alt">' + (d.is ? '<span class="rozet ' + (IS_SINIF[d.is] || '') + '">' + esc(d.is) + '</span>' : '') +
         (d.personel || []).map(p => '<span class="rozet kisi">' + esc(p) + '</span>').join('') +
@@ -240,12 +245,21 @@
     s.fIs = d ? d.is : ''; s.fPersonel = d ? (d.personel || []).slice() : [durum.kim].filter(Boolean); s.fDurum = d ? d.durum || 'Planlandı' : 'Planlandı';
     $('durumBlok').hidden = !d; $('silDugme').hidden = !d;
     $('fIz').textContent = d ? 'Açan: ' + (d.acan || '—') + ' · ' + d.olusturma + (d.guncelleyen ? ' · Son değiştiren: ' + d.guncelleyen + ' · ' + d.guncelleme : '') : '';
-    $('fBaglanti').innerHTML = d && d.adres ? '<a href="' + esc(CA.haritaLink(d.adres)) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '';
+    $('fBaglanti').innerHTML = d && (d.konum || d.adres) ? '<a href="' + esc('https://www.google.com/maps/dir/?api=1&destination=' + (d.konum || encodeURIComponent(d.adres))) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '';
+    s.fKonum = { konum: d ? d.konum || '' : '', harita: d ? d.harita || '' : '' };
+    s.konumW = CA.konumAlani($('fKonum'), s.fKonum, konumGeldi, () => $('fAdres').value.trim() || (s.fBina ? s.fBina.ad : ''));
     $('fBinaAra').value = ''; $('oneriler').hidden = true;
     binaCiz(); isCiz(); personelCiz(); durumCiz();
     katmanAc('formKatman');
   }
   $('yeniDugme').addEventListener('click', () => formAc(null));
+  /* Haritadan gelen yerin adı: adres ve yer adı boşsa doldurulur */
+  function konumGeldi(k, r) {
+    if (!r || !r.ad) return;
+    const parca = r.ad.split(',').map(x => x.trim()).filter(Boolean);
+    if (!s.fBina && !$('fYer').value.trim()) $('fYer').value = parca[0] || r.ad;
+    if (!$('fAdres').value.trim()) $('fAdres').value = parca.length > 1 ? parca.slice(1).join(', ') : r.ad;
+  }
   $('formKapat').addEventListener('click', katmanKapat);
 
   function binaCiz() {
@@ -266,6 +280,7 @@
     const b = e.target.closest('button[data-id]'); if (!b) return;
     s.fBina = s.binalar.find(x => x.id === b.dataset.id);
     $('fAdres').value = [s.fBina.adres, s.fBina.semt].filter(Boolean).join(', '); $('oneriler').hidden = true; binaCiz();
+    if (s.fBina.konum) { s.fKonum.konum = s.fBina.konum; s.fKonum.harita = s.fBina.harita || ''; s.konumW.ciz(); }
   });
   $('sbDegistir').addEventListener('click', () => { s.fBina = null; binaCiz(); setTimeout(() => $('fBinaAra').focus(), 50); });
 
@@ -285,13 +300,15 @@
 
   function formVerisi() {
     return { id: s.d ? s.d.id : '', tarih: $('fTarih').value, saat: $('fSaat').value, binaId: s.fBina ? s.fBina.id : '',
-      yer: s.fBina ? s.fBina.ad : $('fYer').value.trim(), adres: $('fAdres').value.trim(), is: s.fIs, personel: s.fPersonel, not: $('fNot').value.trim(), durum: s.fDurum };
+      yer: s.fBina ? s.fBina.ad : $('fYer').value.trim(), adres: $('fAdres').value.trim(), is: s.fIs, personel: s.fPersonel, not: $('fNot').value.trim(), durum: s.fDurum,
+      konum: s.fKonum.konum, harita: s.fKonum.harita };
   }
   function kaydet() {
     const hata = m => { $('fHata').hidden = false; $('fHata').textContent = m; $('formKatman').scrollTop = 0; return Promise.reject(new Error(m)); };
     const v = formVerisi();
     if (!v.tarih) return hata('Günü seçin.');
-    if (!v.yer && !v.adres) return hata('Bina seçin ya da adres yazın.');
+    if (!v.yer && !v.adres && !v.konum) return hata('Bina seçin, adres yazın ya da konum ekleyin.');
+    if (!v.yer && !v.adres) v.yer = 'Konum ' + v.konum;
     const d = $('kaydetDugme'); d.disabled = true; d.textContent = 'Kaydediliyor…';
     return sor({ islem: 'durakKaydet', veri: v, istekId: s.d ? '' : CA.istekId(v) }).then(r => {
       const a = anahtar();
@@ -319,7 +336,13 @@
   });
 
   CA.onPersonel = () => { if (!$('formKatman').hidden) personelCiz(); };
-  CA.basla('Güzergah', () => { $('ana').hidden = false; kimYaz(); haftaYukle(); binalariYukle(); }, kimYaz);
+  /* Android: Google Maps'te Paylaş → Defter ile gelen yer */
+  const paylasim = (() => { try { const q = new URLSearchParams(location.search); return [q.get('baslik'), q.get('metin'), q.get('link')].filter(Boolean).join(' ').trim(); } catch (e) { return ''; } })();
+  if (paylasim) history.replaceState(null, '', location.pathname);
+  CA.basla('Güzergah', () => {
+    $('ana').hidden = false; kimYaz(); haftaYukle(); binalariYukle();
+    if (paylasim) { formAc(null); s.konumW.isle(paylasim); }
+  }, kimYaz);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) haftaYukle(true); });
   setInterval(() => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) haftaYukle(true); }, 60000);
 }

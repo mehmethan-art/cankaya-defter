@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="lib/ortak.css?v=1">
+<link rel="stylesheet" href="lib/ortak.css?v=2">
 <style>
   .bina-ust{display:flex;gap:6px;align-items:center}
   .son{font-size:14px;margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -116,6 +116,7 @@
       <div class="alan"><label class="bas" for="bfAd">Bina adı</label><input type="text" id="bfAd" autocapitalize="words" placeholder="Ör. Gül Apartmanı, Park Vadi Sitesi B Blok"></div>
       <div class="alan"><label class="bas" for="bfAdres">Adres</label><textarea id="bfAdres" placeholder="Mahalle, cadde/sokak, numara"></textarea></div>
       <div class="alan"><label class="bas" for="bfSemt">Semt / ilçe</label><input type="text" id="bfSemt" autocapitalize="words" placeholder="Anıttepe, Bahçelievler, Çukurambar…"></div>
+      <div class="alan"><span class="bas">Konum <small>(Google Maps)</small></span><div id="bfKonum"></div><div class="bilgi">Güzergaha bu bina eklenince konumu da kendiliğinden gelir.</div></div>
     </div>
     <div class="blok">
       <h3>Bina yöneticisi</h3>
@@ -198,7 +199,7 @@
 </div>
 
 <script src="lib/ayar.js?v=1"></script>
-<script src="lib/ortak.js?v=1"></script>
+<script src="lib/ortak.js?v=2"></script>
 <script>
 {
   const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
@@ -215,7 +216,7 @@
   const s = {
     binalar: CA.jsonOku('ca_binalar', []), ara: '',
     bina: null, kayitlar: {}, filtre: '',
-    bf: null, asansorler: [],
+    bf: null, asansorler: [], bfKonum: { konum: '', harita: '' },
     kf: null, kfFotolar: [], kfTur: '', kfEtiket: '', kfYapan: [],
     donem: '12', pdf: null
   };
@@ -265,7 +266,7 @@
     const tel = CA.telTemiz(b.yoneticiTel);
     $('bBilgi').innerHTML = satir('Adres', [b.adres, b.semt].filter(Boolean).join(', ')) + satir('Yönetici', [b.yonetici, b.yoneticiTel].filter(Boolean).join(' · ')) +
       satir('Asansörler', as) + satir('Sözleşme', b.sozlesme) + satir('Ekip notu', b.not) +
-      '<div class="baglantilar">' + (b.adres ? '<a href="' + esc(CA.haritaLink(b.adres + ' ' + (b.semt || ''))) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '') +
+      '<div class="baglantilar">' + (b.konum || b.adres ? '<a href="' + esc('https://www.google.com/maps/dir/?api=1&destination=' + (b.konum || encodeURIComponent(b.adres + ' ' + (b.semt || '') + ', Ankara'))) + '" target="_blank" rel="noopener">📍 Yol tarifi</a>' : '') +
       (tel ? '<a href="tel:+' + tel + '">📞 Yöneticiyi ara</a><a href="https://wa.me/' + tel + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') + '</div>';
   }
   function kayitlariYukle() {
@@ -312,6 +313,10 @@
     $('bfYonetici').value = b ? b.yonetici : ''; $('bfTel').value = b ? b.yoneticiTel : '';
     $('bfSozlesme').value = b ? b.sozlesme : ''; $('bfNot').value = b ? b.not : '';
     s.asansorler = b && b.asansorler && b.asansorler.length ? b.asansorler.map(a => Object.assign({}, a)) : [{ ad: 'Asansör', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }];
+    s.bfKonum = { konum: b ? b.konum || '' : '', harita: b ? b.harita || '' : '' };
+    CA.konumAlani($('bfKonum'), s.bfKonum, (k, r) => {
+      if (r && r.ad && !$('bfAdres').value.trim()) { const p = r.ad.split(',').map(x => x.trim()); $('bfAdres').value = p.length > 1 ? p.slice(1).join(', ') : r.ad; if (!$('bfAd').value.trim()) $('bfAd').value = p[0]; }
+    }, () => [$('bfAd').value, $('bfAdres').value, $('bfSemt').value].filter(Boolean).join(' '));
     asansorCiz(); katmanAc('binaForm');
     if (!b) setTimeout(() => $('bfAd').focus(), 80);
   }
@@ -331,7 +336,7 @@
   $('bfAsansorEkle').addEventListener('click', () => { s.asansorler.push({ ad: String.fromCharCode(65 + s.asansorler.length) + ' Blok', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }); asansorCiz(); });
   $('bfKaydet').addEventListener('click', () => {
     const v = { id: s.bf ? s.bf.id : '', ad: $('bfAd').value.trim(), adres: $('bfAdres').value.trim(), semt: $('bfSemt').value.trim(),
-      yonetici: $('bfYonetici').value.trim(), yoneticiTel: $('bfTel').value.trim(), sozlesme: $('bfSozlesme').value.trim(), not: $('bfNot').value.trim(),
+      yonetici: $('bfYonetici').value.trim(), yoneticiTel: $('bfTel').value.trim(), sozlesme: $('bfSozlesme').value.trim(), not: $('bfNot').value.trim(), konum: s.bfKonum.konum, harita: s.bfKonum.harita,
       asansorler: s.asansorler.filter(a => (a.ad || '').trim()).map(a => ({ ad: a.ad.trim(), tip: a.tip, kapasite: (a.kapasite || '').trim(), durak: (a.durak || '').trim(), tescil: (a.tescil || '').trim() })) };
     if (!v.ad) { $('bfHata').hidden = false; $('bfHata').textContent = 'Bina adını yazın.'; return; }
     const d = $('bfKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';

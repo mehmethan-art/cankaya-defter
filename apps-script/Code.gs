@@ -4,9 +4,9 @@
    Sonra Dağıt → Yeni dağıtım → Web uygulaması (Çalıştıran: Ben, Erişim: Herkes). */
 
 const SAYFALAR = {
-  Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi'],
+  Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'konum', 'harita'],
   Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
-  Guzergah: ['id', 'tarih', 'sira', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'kayitId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
+  Guzergah: ['id', 'tarih', 'sira', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'kayitId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'konum', 'harita'],
   Personel: ['ad'],
   Fotolar:  ['istekId', 'dosyaId', 'tarih'],
   Ayarlar:  ['anahtar', 'deger']
@@ -44,7 +44,7 @@ function doPost(e) {
   let g;
   try { g = JSON.parse(e.postData.contents); } catch (x) { return cevap({ ok: false, hata: 'Geçersiz istek' }); }
   if (!g || String(g.kod || '') !== String(ayar('KOD'))) return cevap({ ok: false, kodHatali: true, hata: 'Ekip kodu hatalı.' });
-  const islemler = { giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
+  const islemler = { konumCoz, giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
   const f = islemler[g.islem];
   if (!f) return cevap({ ok: false, hata: 'Bilinmeyen işlem' });
   const yazma = /Kaydet|Ekle|Sil|Yukle/.test(g.islem);
@@ -77,6 +77,7 @@ function tablo(ad) {
 function jsonOku(v) { if (!v) return []; try { return JSON.parse(v); } catch (x) { return []; } }
 function satirYaz(ad, o) {
   const s = sayfa(ad), b = SAYFALAR[ad];
+  if (s.getLastColumn() < b.length) s.getRange(1, 1, 1, b.length).setValues([b]).setFontWeight('bold');   // yeni sütun eklendiyse başlığı güncelle
   const r = b.map(k => { const v = o[k]; return JSON_ALANLAR[k] ? JSON.stringify(v || []) : (v == null ? '' : String(v)); });
   if (o._satir) s.getRange(o._satir, 1, 1, b.length).setValues([r]);
   else { s.appendRow(r); o._satir = s.getLastRow(); }
@@ -125,7 +126,7 @@ function binaKaydet(g) {
   if (!String(v.ad || '').trim()) throw new Error('Bina adı boş olamaz.');
   const t = tablo('Binalar');
   let o = v.id ? t.find(x => x.id === v.id) : null;
-  const alanlar = ['ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'silindi'];
+  const alanlar = ['ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'silindi', 'konum', 'harita'];
   if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
   else {
     o = { id: yeniId('b'), acan: g.kim || '', olusturma: simdi() };
@@ -201,7 +202,7 @@ function durakKaydet(g) {
   const t = tablo('Guzergah');
   if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { durak: temiz(ayni) }; }
   let o = v.id ? t.find(x => x.id === v.id) : null;
-  const alanlar = ['tarih', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum'];
+  const alanlar = ['tarih', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'konum', 'harita'];
   if (o) {
     if (o.tarih !== v.tarih) o.sira = String(sonSira(t, v.tarih) + 1);
     alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi();
@@ -227,4 +228,43 @@ function siraKaydet(g) {
   const t = tablo('Guzergah');
   (g.sira || []).forEach((id, i) => { const o = t.find(x => x.id === id); if (o && String(o.sira) !== String(i + 1)) { o.sira = String(i + 1); satirYaz('Guzergah', o); } });
   return {};
+}
+
+/* ---------- Google Maps bağlantısından konum ---------- */
+/* Kısa bağlantılar (maps.app.goo.gl) tarayıcıdan açılamaz; sunucu yönlendirmeyi izleyip asıl adresi bulur */
+function konumCoz(g) {
+  let url = String(g.url || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error('Bu bir Google Maps bağlantısı değil.');
+  if (!/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\./i.test(url)) throw new Error('Bu bir Google Maps bağlantısı değil.');
+  let govde = '';
+  for (let i = 0; i < 6; i++) {
+    const r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true, headers: { 'Accept-Language': 'tr' } });
+    const k = r.getResponseCode();
+    if (k >= 300 && k < 400) {
+      const h = r.getHeaders(), yer = h.Location || h.location;
+      if (!yer) break;
+      url = /^https?:/i.test(yer) ? yer : 'https://www.google.com' + yer;
+      continue;
+    }
+    govde = k === 200 ? r.getContentText().slice(0, 200000) : '';
+    break;
+  }
+  const s = konumAyikla(url);
+  if (!s.konum && govde) {
+    const m = govde.match(/@(-?\d{1,3}\.\d{4,}),(-?\d{1,3}\.\d{4,})/) || govde.match(/center=(-?\d{1,3}\.\d{4,})%2C(-?\d{1,3}\.\d{4,})/);
+    if (m) s.konum = (+m[1]).toFixed(6) + ',' + (+m[2]).toFixed(6);
+  }
+  if (!s.konum && !s.ad) throw new Error('Bağlantıdan konum okunamadı. Google Maps\'te yeri seçip "Paylaş → Bağlantıyı kopyala" ile tekrar deneyin.');
+  s.harita = url;
+  return s;
+}
+function konumAyikla(url) {
+  let u = url; try { u = decodeURIComponent(url); } catch (x) {}
+  const sayi = '(-?\\d{1,3}\\.\\d+)';
+  const m = u.match(new RegExp('!3d' + sayi + '!4d' + sayi)) || u.match(new RegExp('@' + sayi + ',' + sayi)) ||
+    u.match(new RegExp('[?&](?:q|query|ll|destination|daddr|center)=' + sayi + ',\\s*' + sayi));
+  const p = u.match(/\/place\/([^/@?]+)/), q = u.match(/[?&](?:q|query)=([^&]+)/);
+  let ad = p ? p[1] : (q && !/^-?\d/.test(q[1]) ? q[1] : '');
+  ad = ad.replace(/\+/g, ' ').trim();
+  return { konum: m ? (+m[1]).toFixed(6) + ',' + (+m[2]).toFixed(6) : '', ad: ad };
 }

@@ -131,3 +131,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--turuncu);outline
 .tost.goster{opacity:1;transform:translateX(-50%) translateY(0)}
 .tost.hata{background:var(--hata)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Konum */
+.konum-secili{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #cfe1d3;background:var(--tamam-acik);border-radius:12px;padding:10px 12px}
+.konum-secili>div{flex:1;min-width:140px}
+.konum-secili b{display:block;color:var(--tamam)}
+.konum-secili span{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
+.konum-ikon{font-size:20px}
+.konum-ekle{min-width:72px}
