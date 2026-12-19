@@ -1,6 +1,6 @@
 /* Çankaya Asansör Defter: ekran dosyalarını saklar, internet yavaşken de açılsın diye.
    Kayıtlar (Google tarafı) saklanmaz; her zaman canlı çekilir. Dosya değişince SURUM'u bir artırın. */
-const SURUM = 'ca-defter-v2';
+const SURUM = 'ca-defter-v3';
 const DOSYALAR = ['./', 'index.html', 'binalar.html', 'guzergah.html', 'lib/ortak.css', 'lib/fontlar.css', 'lib/ortak.js', 'lib/ayar.js',
   'lib/jspdf.min.js', 'lib/html2canvas.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',

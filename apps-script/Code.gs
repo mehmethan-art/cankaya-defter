@@ -236,7 +236,6 @@ function konumCoz(g) {
   let url = String(g.url || '').trim();
   if (!/^https?:\/\//i.test(url)) throw new Error('Bu bir Google Maps bağlantısı değil.');
   if (!/google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\./i.test(url)) throw new Error('Bu bir Google Maps bağlantısı değil.');
-  let govde = '';
   for (let i = 0; i < 6; i++) {
     const r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true, headers: { 'Accept-Language': 'tr' } });
     const k = r.getResponseCode();
@@ -246,14 +245,9 @@ function konumCoz(g) {
       url = /^https?:/i.test(yer) ? yer : 'https://www.google.com' + yer;
       continue;
     }
-    govde = k === 200 ? r.getContentText().slice(0, 200000) : '';
     break;
   }
-  const s = konumAyikla(url);
-  if (!s.konum && govde) {
-    const m = govde.match(/@(-?\d{1,3}\.\d{4,}),(-?\d{1,3}\.\d{4,})/) || govde.match(/center=(-?\d{1,3}\.\d{4,})%2C(-?\d{1,3}\.\d{4,})/);
-    if (m) s.konum = (+m[1]).toFixed(6) + ',' + (+m[2]).toFixed(6);
-  }
+  const s = konumAyikla(url);   // yalnız yönlenen adresten okunur; sayfa gövdesindeki varsayılan harita merkezi yanlış konum verir
   if (!s.konum && !s.ad) throw new Error('Bağlantıdan konum okunamadı. Google Maps\'te yeri seçip "Paylaş → Bağlantıyı kopyala" ile tekrar deneyin.');
   s.harita = url;
   return s;
