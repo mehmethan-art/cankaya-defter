@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="lib/ortak.css?v=4">
+<link rel="stylesheet" href="lib/ortak.css?v=5">
 <style>
   .bina-ust{display:flex;gap:6px;align-items:center}
   .son{font-size:14px;margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -148,6 +148,11 @@
       <div class="alan" id="kfAsansorAlan"><label class="bas" for="kfAsansor">Asansör</label><select id="kfAsansor"></select></div>
       <div class="alan" id="kfEtiketAlan" hidden><span class="bas" id="kfEtiketBas">Kontrol etiketi</span><div class="cipler" id="kfEtiketler" role="group" aria-labelledby="kfEtiketBas"></div></div>
     </div>
+    <div class="blok" id="kfKontrolBlok" hidden>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span class="bas" style="margin:0;flex:1">Kontrol listesi</span><button type="button" class="kucuk-dugme" id="kfHepsi">Kalanlar tamam</button></div>
+      <div class="bilgi" style="margin:0 0 8px">✓ tamam · ! sorun var · – bu asansörde yok. Hepsi işaretlenmeden kaydedilmez.</div>
+      <div id="kfKontrol"></div>
+    </div>
     <div class="blok">
       <div class="alan"><label class="bas" for="kfAciklama">Yapılan iş</label><textarea id="kfAciklama" placeholder="Fren, kapı kilitleri ve halatlar kontrol edildi, kuyu temizlendi…"></textarea><div class="bilgi">Yöneticiye giden raporda bu yazı görünür.</div></div>
       <div class="alan"><label class="bas" for="kfParcalar">Değişen parçalar <small>(isteğe bağlı)</small></label><textarea id="kfParcalar" placeholder="Kat kapısı kilidi (2. kat), kabin aydınlatması…" style="min-height:60px"></textarea></div>
@@ -218,7 +223,7 @@
 </div>
 
 <script src="lib/ayar.js?v=1"></script>
-<script src="lib/ortak.js?v=4"></script>
+<script src="lib/ortak.js?v=5"></script>
 <script>
 {
   const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
@@ -236,7 +241,7 @@
     binalar: CA.jsonOku('ca_binalar', []), ara: '',
     bina: null, kayitlar: {}, filtre: '',
     bf: null, asansorler: [], bfKonum: { konum: '', harita: '' },
-    kf: null, kfFotolar: [], kfTur: '', kfEtiket: '', kfYapan: [],
+    kf: null, kfFotolar: [], kfTur: '', kfEtiket: '', kfYapan: [], kfKontrol: {}, kfAriza: '',
     donem: '12', pdf: null
   };
 
@@ -297,8 +302,14 @@
     return sor({ islem: 'kayitlar', binaId: id }).then(r => { s.kayitlar[id] = r.kayitlar; if (s.bina && s.bina.id === id) kayitCiz(); })
       .catch(e => { tost(e.message, true); if (!s.kayitlar[id]) $('kayitListe').innerHTML = '<div class="bos"><b>Kayıtlar açılamadı</b>' + esc(e.message) + '</div>'; });
   }
+  function kayitListesi(id) {
+    const l = s.kayitlar[id]; if (!l) return null;
+    const bek = CA.bekleyenler('kayitKaydet').filter(k => k.binaId === id);
+    const m = l.filter(k => !bek.some(b => b.id === k.id)).concat(bek);
+    m.sort((a, b) => (b.tarih + b.olusturma).localeCompare(a.tarih + a.olusturma)); return m;
+  }
   function kayitCiz() {
-    const l = s.kayitlar[s.bina.id]; if (!l) return;
+    const l = kayitListesi(s.bina.id); if (!l) return;
     const say = t => l.filter(k => k.tur === t).length;
     const buYil = String(new Date().getFullYear());
     $('bOzet').innerHTML = '<div><b>' + l.filter(k => k.tur === 'Aylık bakım' && k.tarih.startsWith(buYil)).length + '</b><span>Bakım (' + buYil + ')</span></div>' +
@@ -309,20 +320,26 @@
     const g = l.filter(k => !s.filtre || k.tur === s.filtre);
     $('kayitListe').innerHTML = g.length ? g.map(k => {
       const yapan = (k.yapan || []).map(a => '<span class="rozet kisi">' + esc(a) + '</span>').join('');
-      const foto = (k.fotolar || []).length;
+      const foto = (k.fotolar || []).length, ko = CA.kontrolOzet(k.kontrol);
       return '<button type="button" class="kart kayit" data-id="' + esc(k.id) + '"><div class="bas-satir"><span class="tarih">' + esc(CA.kisaTarih(k.tarih)) + '</span>' +
+        (k._bekliyor ? '<span class="rozet bekliyor">⏳ Sinyal bekliyor</span>' : '') +
         '<span class="rozet ' + (TUR_SINIF[k.tur] || '') + '">' + esc(k.tur) + '</span>' + (k.etiket ? '<span class="rozet">' + esc(k.etiket) + ' etiket</span>' : '') +
         (k.asansor ? '<span class="ikincil-yazi" style="margin:0">' + esc(k.asansor) + '</span>' : '') + '</div>' +
         (k.aciklama ? '<div class="metin">' + esc(k.aciklama) + '</div>' : '') +
         (k.parcalar ? '<div class="metin"><b>Değişen:</b> ' + esc(k.parcalar) + '</div>' : '') +
         (k.ekipNotu ? '<div class="ekip"><b>Ekip notu:</b> ' + esc(k.ekipNotu) + '</div>' : '') +
-        '<div class="alt">' + yapan + (k.tutar ? '<span class="rozet uyari">' + esc(CA.tl(k.tutar)) + '</span>' : '') +
+        '<div class="alt">' + (ko ? '<span class="rozet ' + (ko.sorun.length ? 'gecmis">⚠ ' + ko.sorun.length + ' sorun' : 'tamam">✓ ' + ko.tamam + '/' + ko.bakilan + ' kontrol') + '</span>' : '') + yapan + (k.tutar ? '<span class="rozet uyari">' + esc(CA.tl(k.tutar)) + '</span>' : '') +
         (k.makbuzNo ? '<span class="rozet kisi">Makbuz ' + esc(k.makbuzNo) + '</span>' : '') +
         (k.donem ? String(k.donem).split(',').map(d => '<span class="rozet kisi">' + esc(CA.ayYazi(d)) + '</span>').join('') : '') + (foto ? '<span class="rozet kisi">📎 ' + foto + ' fotoğraf</span>' : '') + '</div></button>';
     }).join('') : '<div class="bos"><b>Kayıt yok</b>“Kayıt ekle” ile bakım, arıza ya da makbuz girin.</div>';
   }
   $('bFiltre').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.filtre = c.dataset.t; kayitCiz(); } });
-  $('kayitListe').addEventListener('click', e => { const k = e.target.closest('.kart'); if (k) kayitFormAc(s.kayitlar[s.bina.id].find(x => x.id === k.dataset.id)); });
+  $('kayitListe').addEventListener('click', e => {
+    const k = e.target.closest('.kart'); if (!k) return;
+    const x = kayitListesi(s.bina.id).find(y => y.id === k.dataset.id); if (!x) return;
+    if (x._bekliyor) return tost('Bu kayıt sinyal bekliyor. Gönderilince düzenlenebilir.');
+    kayitFormAc(x);
+  });
   $('bDuzenle').addEventListener('click', () => binaFormAc(s.bina));
   $('kayitEkleDugme').addEventListener('click', () => kayitFormAc(null));
   $('raporDugme').addEventListener('click', raporAc);
@@ -382,7 +399,8 @@
     s.kfTur = k ? k.tur : (on.tur || ''); s.kfEtiket = k ? k.etiket : ''; s.kfYapan = k ? (k.yapan || []).slice() : (on.yapan || [durum.kim].filter(Boolean));
     $('kfAciklama').value = k ? k.aciklama : (on.aciklama || ''); $('kfParcalar').value = k ? k.parcalar : '';
     $('kfTutar').value = k ? k.tutar : ''; $('kfMakbuz').value = k ? k.makbuzNo : ''; $('kfEkip').value = k ? k.ekipNotu : '';
-    s.kfDurak = k ? k.durakId : (on.durakId || '');
+    s.kfDurak = k ? k.durakId : (on.durakId || ''); s.kfAriza = k ? k.arizaId || '' : (on.arizaId || '');
+    s.kfKontrol = {}; ((k && k.kontrol) || []).forEach(x => { s.kfKontrol[x.m] = x.d; }); s.kfKontrolVardi = !!(k && (k.kontrol || []).length);
     s.kfDonem = k ? String(k.donem || '').split(',').filter(Boolean) : (on.donem || [CA.ayAnahtar(new Date())]);
     if (!k && on.tutar) $('kfTutar').value = on.tutar;
     const as = s.bina.asansorler || [];
@@ -397,6 +415,7 @@
     $('kfTurler').innerHTML = TURLER.map(t => '<button type="button" class="cip" data-t="' + t[0] + '" aria-pressed="' + (s.kfTur === t[0]) + '">' + t[0] + '</button>').join('');
     $('kfEtiketAlan').hidden = s.kfTur !== 'Periyodik kontrol';
     $('kfDonemAlan').hidden = s.kfTur !== 'Tahsilat / makbuz';
+    $('kfKontrolBlok').hidden = s.kfTur !== 'Aylık bakım'; kontrolCiz();
     const buAy = CA.ayAnahtar(new Date()), aylar = [-4, -3, -2, -1, 0, 1].map(n => CA.ayEkle(buAy, n));
     s.kfDonem.forEach(d => { if (!aylar.includes(d)) aylar.unshift(d); });
     $('kfDonem').innerHTML = aylar.map(a => '<button type="button" class="cip" data-d="' + a + '" aria-pressed="' + s.kfDonem.includes(a) + '">' + CA.ayYazi(a) + '</button>').join('');
@@ -410,6 +429,15 @@
     turCiz();
   });
   $('kfTutar').addEventListener('input', () => { $('kfTutar').dataset.oto = ''; });
+  function kontrolCiz() {
+    const isaret = { tamam: '✓', sorun: '!', yok: '–' }, adi = { tamam: 'tamam', sorun: 'sorun var', yok: 'bu asansörde yok' };
+    $('kfKontrol').innerHTML = CA.KONTROL.map(([m, ad]) => '<div class="kontrol-satir"><span>' + esc(ad) + '</span><div class="uclu" role="group" aria-label="' + esc(ad) + '">' +
+      ['tamam', 'sorun', 'yok'].map(d => '<button type="button" data-m="' + m + '" data-d="' + d + '" aria-pressed="' + (s.kfKontrol[m] === d) + '" aria-label="' + esc(ad) + ': ' + adi[d] + '">' + isaret[d] + '</button>').join('') + '</div></div>').join('');
+    const n = CA.KONTROL.filter(x => s.kfKontrol[x[0]]).length;
+    $('kfHepsi').hidden = n === CA.KONTROL.length;
+  }
+  $('kfKontrol').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; s.kfKontrol[b.dataset.m] = s.kfKontrol[b.dataset.m] === b.dataset.d ? '' : b.dataset.d; kontrolCiz(); });
+  $('kfHepsi').addEventListener('click', () => { CA.KONTROL.forEach(([m]) => { if (!s.kfKontrol[m]) s.kfKontrol[m] = 'tamam'; }); kontrolCiz(); });
   $('kfTurler').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.kfTur = c.dataset.t; turCiz(); } });
   $('kfEtiketler').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.kfEtiket = s.kfEtiket === c.dataset.e ? '' : c.dataset.e; turCiz(); } });
   function yapanCiz() {
@@ -450,16 +478,22 @@
     const hata = m => { $('kfHata').hidden = false; $('kfHata').textContent = m; $('kayitForm').scrollTop = 0; };
     if (!s.kfTur) return hata('Ne yapıldığını seçin (bakım, arıza…).');
     if (s.kfFotolar.some(f => f.durum === 'yukleniyor')) return hata('Fotoğraflar yükleniyor, birkaç saniye bekleyin.');
-    if (s.kfFotolar.some(f => f.durum === 'hata')) return hata('Yüklenemeyen fotoğraf var: üstüne dokunup tekrar deneyin ya da × ile çıkarın.');
+    const kontrol = s.kfTur === 'Aylık bakım' ? CA.KONTROL.filter(([m]) => s.kfKontrol[m]).map(([m]) => ({ m, d: s.kfKontrol[m] })) : [];
+    if (s.kfTur === 'Aylık bakım' && (!s.kf || s.kfKontrolVardi) && kontrol.length < CA.KONTROL.length)
+      return hata('Kontrol listesinde ' + (CA.KONTROL.length - kontrol.length) + ' madde işaretlenmedi. Her maddeyi ✓, ! ya da – ile işaretleyin.');
+    if (kontrol.some(x => x.d === 'sorun') && !$('kfAciklama').value.trim()) return hata('Sorun işaretlenen madde var: "Yapılan iş" kısmına ne bulunduğunu ve ne yapıldığını yazın.');
     const v = { id: s.kf ? s.kf.id : '', binaId: s.bina.id, tarih: $('kfTarih').value, tur: s.kfTur, etiket: s.kfTur === 'Periyodik kontrol' ? s.kfEtiket : '',
       asansor: $('kfAsansor').value, yapan: s.kfYapan, aciklama: $('kfAciklama').value.trim(), parcalar: $('kfParcalar').value.trim(),
       tutar: $('kfTutar').value.trim().replace(/\./g, '').replace(',', '.'), makbuzNo: $('kfMakbuz').value.trim(), ekipNotu: $('kfEkip').value.trim(),
-      fotolar: s.kfFotolar.map(f => f.id), durakId: s.kfDurak || '', donem: s.kfTur === 'Tahsilat / makbuz' ? s.kfDonem.join(',') : '' };
+      fotolar: s.kfFotolar.filter(f => f.id).map(f => f.id), durakId: s.kfDurak || '', donem: s.kfTur === 'Tahsilat / makbuz' ? s.kfDonem.join(',') : '',
+      kontrol: kontrol, arizaId: s.kfAriza || '' };
+    const bekleyenFoto = s.kfFotolar.filter(f => !f.id && f.yerel).map(f => f.yerel);
     if (v.tur === 'Tahsilat / makbuz' && !v.donem) return hata('Hangi ayın ücreti olduğunu seçin.');
     if (!v.tarih) return hata('Tarihi seçin.');
     if (v.tutar && isNaN(Number(v.tutar))) return hata('Tutar sayı olmalı (ör. 1500 ya da 1500,50).');
     const d = $('kfKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';
-    sor({ islem: 'kayitKaydet', veri: v, istekId: s.kf ? '' : CA.istekId(v) }).then(r => {
+    CA.kaydet({ islem: 'kayitKaydet', veri: v, istekId: s.kf ? '' : CA.istekId(Object.assign({}, v, { _f: bekleyenFoto.length })) }, bekleyenFoto).then(r => {
+      if (r.bekliyor) { kayitCiz(); katmanKapat(); tost('İnternet yok: kayıt telefonda saklandı, sinyal gelince gönderilecek'); return; }
       const l = (s.kayitlar[s.bina.id] || []).filter(x => x.id !== r.kayit.id).concat(r.kayit);
       l.sort((a, b) => (b.tarih + b.olusturma).localeCompare(a.tarih + a.olusturma));
       s.kayitlar[s.bina.id] = l; kayitCiz(); tost('Kaydedildi'); katmanKapat(); binalariYukle();
@@ -507,7 +541,7 @@
   function ozetMetni() {
     const l = raporKayitlari().slice().reverse();
     const satir = k => '• ' + CA.kisaTarih(k.tarih) + ' — ' + k.tur + (k.etiket ? ' (' + k.etiket + ' etiket)' : '') + (k.asansor ? ' [' + k.asansor + ']' : '') +
-      (k.aciklama ? ': ' + k.aciklama.replace(/\s*\n\s*/g, '; ') : '') + (k.parcalar ? ' · Değişen: ' + k.parcalar.replace(/\s*\n\s*/g, ', ') : '') + (k.tutar ? ' · ' + CA.tl(k.tutar) : '');
+      (k.aciklama ? ': ' + k.aciklama.replace(/\s*\n\s*/g, '; ') : '') + (k.parcalar ? ' · Değişen: ' + k.parcalar.replace(/\s*\n\s*/g, ', ') : '') + (k.tutar ? ' · ' + CA.tl(k.tutar) : '') + (CA.kontrolOzet(k.kontrol) ? ' · ' + CA.kontrolOzet(k.kontrol).yazi : '');
     return 'Sayın ' + (s.bina.yonetici || 'Yöneticimiz') + ',\n\n' + s.bina.ad + ' asansör kayıtları (' + donemYazi() + '):\n\n' + l.map(satir).join('\n') +
       '\n\nÇankaya Asansör · ' + FIRMA.tel;
   }
@@ -557,6 +591,7 @@
       d.innerHTML = '<span>' + H(CA.kisaTarih(k.tarih)) + '</span>' +
         '<span><span class="is">' + H(k.tur) + '</span>' + (k.etiket ? '<br><span class="k2">' + H(k.etiket) + ' etiket</span>' : '') + (k.asansor ? '<br><span class="k2">' + H(k.asansor) + '</span>' : '') + '</span>' +
         '<span class="ac">' + H(k.aciklama || '') + (k.parcalar ? (k.aciklama ? '\n' : '') + 'Değişen parçalar: ' + H(k.parcalar) : '') +
+        (CA.kontrolOzet(k.kontrol) ? '\n<span class="k2">' + H(CA.kontrolOzet(k.kontrol).yazi) + '</span>' : '') +
         ((k.yapan || []).length ? '\n<span class="k2">Yapan: ' + H(k.yapan.join(', ')) + '</span>' : '') + (k.makbuzNo ? '\n<span class="k2">Makbuz / fatura no: ' + H(k.makbuzNo) + '</span>' : '') + '</span>' +
         '<span class="tt">' + (k.tutar ? H(CA.tl(k.tutar)) : '') + '</span>';
       sigdir(d, true);
@@ -641,6 +676,7 @@
   }
 
   CA.onPersonel = () => { if (!$('kayitForm').hidden) yapanCiz(); };
+  CA.onGonderildi = islem => { if (islem !== 'kayitKaydet') return; binalariYukle(); if (s.bina) kayitlariYukle(); };
   CA.basla('Bina Defteri', () => {
     $('ana').hidden = false; kimYaz(); listeCiz();
     binalariYukle().then(aktarimVarsa);

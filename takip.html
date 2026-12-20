@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="lib/ortak.css?v=4">
+<link rel="stylesheet" href="lib/ortak.css?v=5">
 <style>
   .sekmeler{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 12px;background:#e7e9ec;border-radius:14px;padding:4px}
   .sekmeler button{border:0;background:none;border-radius:10px;padding:10px 4px;font-weight:600;font-size:15px;cursor:pointer;color:var(--soluk);min-height:44px}
@@ -81,7 +81,7 @@
 </div>
 
 <script src="lib/ayar.js?v=1"></script>
-<script src="lib/ortak.js?v=4"></script>
+<script src="lib/ortak.js?v=5"></script>
 <script>
 {
   const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
@@ -275,7 +275,7 @@
       for (const b of l) {
         d.textContent = 'Ekleniyor… ' + (tamam + 1) + '/' + l.length;
         const v = { tarih: gun, saat: '', binaId: b.id, yer: b.ad, adres: [b.adres, b.semt].filter(Boolean).join(', '), is: 'Bakım', personel: s.ekKisi, not: '', durum: 'Planlandı', konum: b.konum || '', harita: b.harita || '' };
-        const r = await sor({ islem: 'durakKaydet', veri: v, istekId: CA.istekId(v) });
+        const r = await CA.kaydet({ islem: 'durakKaydet', veri: v, istekId: CA.istekId(v) });
         s.duraklar.push(r.durak); s.secili.delete(b.id); tamam++;
       }
       tost(tamam + ' bina ' + CA.kisaTarih(gun) + ' güzergahına eklendi'); katmanKapat(); ciz();

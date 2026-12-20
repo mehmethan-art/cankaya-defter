@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="lib/ortak.css?v=4">
+<link rel="stylesheet" href="lib/ortak.css?v=5">
 <style>
   .hafta-ust{display:flex;align-items:center;gap:8px;margin:12px 0 8px}
   .hafta-ust .etiket{font-weight:600;font-size:15px}
@@ -140,7 +140,7 @@
 </div>
 
 <script src="lib/ayar.js?v=1"></script>
-<script src="lib/ortak.js?v=4"></script>
+<script src="lib/ortak.js?v=5"></script>
 <script>
 {
   const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
@@ -172,7 +172,12 @@
   }
   function binalariYukle() { return sor({ islem: 'binalar' }).then(r => { s.binalar = r.binalar; CA.yaz('ca_binalar', JSON.stringify(r.binalar)); }).catch(() => {}); }
   const benim = d => (d.personel || []).includes(durum.kim);
-  function gunDuraklari(g) { return (s.hafta[anahtar()] || []).filter(d => d.tarih === g && (!s.sadeceBen || benim(d))).sort((a, b) => (Number(a.sira) || 0) - (Number(b.sira) || 0)); }
+  function haftaListesi() {
+    const l = s.hafta[anahtar()]; if (!l) return null;
+    const bek = CA.bekleyenler('durakKaydet');
+    return l.filter(d => !bek.some(b => b.id === d.id)).concat(bek.filter(b => b.tarih >= anahtar() && b.tarih <= CA.ymd(CA.gunEkle(s.haftaBas, 6))));
+  }
+  function gunDuraklari(g) { return (haftaListesi() || []).filter(d => d.tarih === g && (!s.sadeceBen || benim(d))).sort((a, b) => (Number(a.sira) || 0) - (Number(b.sira) || 0)); }
 
   function ciz() {
     const a = anahtar(), bit = CA.gunEkle(s.haftaBas, 6);
@@ -194,7 +199,7 @@
     $('rota').hidden = !adresli.length;
     if (adresli.length) $('rota').href = 'https://www.google.com/maps/dir/' + adresli.map(d => CA.yolHedefi(d.konum, d.adres)).join('/');
     if (!l.length) { el.innerHTML = '<div class="bos"><b>Bu gün için durak yok</b>' + (s.sadeceBen ? 'Size atanmış durak yok. “Tüm ekip”e bakın.' : '“Durak ekle” ile güzergaha ekleyin.') + '</div>'; return; }
-    const tumu = (s.hafta[a] || []).filter(d => d.tarih === s.secili).sort((x, y) => (Number(x.sira) || 0) - (Number(y.sira) || 0));
+    const tumu = (haftaListesi() || []).filter(d => d.tarih === s.secili).sort((x, y) => (Number(x.sira) || 0) - (Number(y.sira) || 0));
     el.innerHTML = l.map((d, i) => {
       const k = tumu.indexOf(d);
       return '<div class="kart durak' + (d.durum === 'Yapıldı' ? ' yapildi' : '') + (d.durum === 'İptal' ? ' iptal' : '') + '" data-id="' + esc(d.id) + '">' +
@@ -206,7 +211,7 @@
         '<div class="alt">' + (d.is ? '<span class="rozet ' + (IS_SINIF[d.is] || '') + '">' + esc(d.is) + '</span>' : '') +
         (d.personel || []).map(p => '<span class="rozet kisi">' + esc(p) + '</span>').join('') +
         (d.durum !== 'Planlandı' ? '<span class="rozet ' + (d.durum === 'Yapıldı' ? 'tamam' : d.durum === 'İptal' ? 'iptal' : 'uyari') + '">' + esc(d.durum) + '</span>' : '') +
-        (d.kayitId ? '<span class="rozet kisi">📒 Deftere işlendi</span>' : '') + '</div></div>' +
+        (d.kayitId ? '<span class="rozet kisi">📒 Deftere işlendi</span>' : '') + (d._bekliyor ? '<span class="rozet bekliyor">⏳ Sinyal bekliyor</span>' : '') + '</div></div>' +
         (s.sadeceBen ? '<span></span>' : '<div class="sira"><button type="button" data-y="-1" aria-label="Yukarı al"' + (k === 0 ? ' disabled' : '') + '>▲</button><button type="button" data-y="1" aria-label="Aşağı al"' + (k === tumu.length - 1 ? ' disabled' : '') + '>▼</button></div>') +
         '</div>';
     }).join('');
@@ -221,7 +226,8 @@
 
   $('liste').addEventListener('click', e => {
     const kart = e.target.closest('.durak'); if (!kart) return;
-    const d = (s.hafta[anahtar()] || []).find(x => x.id === kart.dataset.id); if (!d) return;
+    const d = (haftaListesi() || []).find(x => x.id === kart.dataset.id); if (!d) return;
+    if (d._bekliyor) return tost('Bu durak sinyal bekliyor. Gönderilince düzenlenebilir.');
     const y = e.target.closest('.sira button');
     if (y) return siraDegistir(d, Number(y.dataset.y));
     if (e.target.closest('.tikla')) formAc(d);
@@ -310,8 +316,9 @@
     if (!v.yer && !v.adres && !v.konum) return hata('Bina seçin, adres yazın ya da konum ekleyin.');
     if (!v.yer && !v.adres) v.yer = 'Konum ' + v.konum;
     const d = $('kaydetDugme'); d.disabled = true; d.textContent = 'Kaydediliyor…';
-    return sor({ islem: 'durakKaydet', veri: v, istekId: s.d ? '' : CA.istekId(v) }).then(r => {
+    return CA.kaydet({ islem: 'durakKaydet', veri: v, istekId: s.d ? '' : CA.istekId(v) }).then(r => {
       const a = anahtar();
+      if (r.bekliyor) { tost('İnternet yok: durak telefonda saklandı, sinyal gelince gönderilecek'); s.secili = r.durak.tarih; ciz(); return r.durak; }
       if (s.hafta[a]) { s.hafta[a] = s.hafta[a].filter(x => x.id !== r.durak.id); if (r.durak.tarih >= a && r.durak.tarih <= CA.ymd(CA.gunEkle(s.haftaBas, 6))) s.hafta[a].push(r.durak); }
       s.secili = r.durak.tarih;
       if (r.durak.tarih < a || r.durak.tarih > CA.ymd(CA.gunEkle(s.haftaBas, 6))) { s.haftaBas = CA.pazartesi(CA.tarih(r.durak.tarih)); haftaYukle(); } else ciz();
@@ -322,7 +329,7 @@
   $('kaydetDugme').addEventListener('click', () => kaydet().then(() => { tost('Kaydedildi'); katmanKapat(); }).catch(() => {}));
   $('defterDugme').addEventListener('click', () => {
     kaydet().then(d => {
-      CA.yaz('ca_aktar', JSON.stringify({ binaId: d.binaId, durakId: d.id, tarih: d.tarih, tur: DEFTER_TUR[d.is] || '', yapan: d.personel, aciklama: d.not }));
+      CA.yaz('ca_aktar', JSON.stringify({ binaId: d.binaId, durakId: d._bekliyor && !s.d ? '' : d.id, tarih: d.tarih, tur: DEFTER_TUR[d.is] || '', yapan: d.personel, aciklama: d.not }));
       location.href = 'binalar.html';
     }).catch(() => {});
   });
@@ -336,6 +343,7 @@
   });
 
   CA.onPersonel = () => { if (!$('formKatman').hidden) personelCiz(); };
+  CA.onGonderildi = islem => { if (islem === 'durakKaydet' || islem === 'kayitKaydet') haftaYukle(true); };
   /* Android: Google Maps'te Paylaş → Defter ile gelen yer */
   const paylasim = (() => { try { const q = new URLSearchParams(location.search); return [q.get('baslik'), q.get('metin'), q.get('link')].filter(Boolean).join(' ').trim(); } catch (e) { return ''; } })();
   if (paylasim) history.replaceState(null, '', location.pathname);

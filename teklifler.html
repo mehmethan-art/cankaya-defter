@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yeni İşler · Çankaya Asansör</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f4f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="lib/ortak.css?v=5">
+<style>
+  .ozet{background:var(--koyu);color:#fff;border-radius:18px;padding:16px;margin:14px 0 12px}
+  .ozet .ust-yazi{font-size:13px;color:#c9cfd6}
+  .ozet .sayi{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0 2px}
+  .ozet .sayi small{font-size:16px;font-weight:500;color:#c9cfd6}
+  .ozet .alt-yazi{font-size:14px;color:#dfe3e8}
+  .filtreler{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .filtreler::-webkit-scrollbar{display:none}
+  .filtreler .cip{flex:none;padding:8px 13px;font-size:14px;min-height:38px}
+  .teklif .tutar{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .teklif .takip{font-size:14px;margin-top:6px;font-weight:600}
+  .teklif .takip.gecti{color:var(--hata)}
+  .teklif .takip.bugun{color:var(--uyari)}
+  .teklif .dugmeler{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .teklif .dugmeler a,.teklif .dugmeler button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--cizgi);border-radius:999px;padding:8px 12px;font-size:14px;
+    color:var(--yazi);text-decoration:none;background:#fff;cursor:pointer;min-height:40px}
+  .hizli{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .hizli button{border:1px solid var(--cizgi);background:#fff;border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="ana" hidden>
+  <div class="kap">
+    <header>
+      <div>
+        <a class="geri-menu" href="./">‹ MENÜ</a>
+        <h1>Yeni İşler<span class="tazele" id="tazele" hidden>güncelleniyor…</span></h1>
+      </div>
+      <button class="kim" id="kimDugme" type="button"></button>
+    </header>
+    <div id="ozet"></div>
+    <div class="filtreler" id="filtre" role="group" aria-label="Teklifleri süz"></div>
+    <div class="liste" id="liste"><div class="yukleniyor">Yükleniyor…</div></div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="yeniDugme" type="button">+ Yeni iş / teklif</button></div></div>
+</div>
+
+<div class="katman" id="formKatman" hidden>
+  <div class="ust"><div class="kap"><h2 id="fBaslik">Yeni iş</h2><button class="kucuk-dugme" type="button" data-kapat>Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div id="fHata" class="hata-kutu" hidden></div>
+    <div class="blok">
+      <div class="alan"><label class="bas" for="fAd">Bina / müşteri</label><input type="text" id="fAd" autocapitalize="words" placeholder="Ör. Lale Sitesi, Yıldız İnşaat"></div>
+      <div class="alan"><label class="bas" for="fAdres">Adres</label><input type="text" id="fAdres" placeholder="Mahalle, sokak, numara"></div>
+      <div class="alan"><label class="bas" for="fSemt">Semt / ilçe</label><input type="text" id="fSemt" autocapitalize="words"></div>
+      <div class="yan">
+        <div class="alan"><label class="bas" for="fYetkili">Yetkili</label><input type="text" id="fYetkili" autocapitalize="words" placeholder="Yönetici, müteahhit…"></div>
+        <div class="alan"><label class="bas" for="fTel">Telefonu</label><input type="tel" id="fTel" inputmode="tel" placeholder="05xx…"></div>
+      </div>
+    </div>
+    <div class="blok">
+      <div class="alan"><span class="bas" id="fTurBas">Ne işi?</span><div class="cipler" id="fTur" role="group" aria-labelledby="fTurBas"></div></div>
+      <div class="alan" id="fUcretAlan"><label class="bas" for="fUcret">Teklif edilen aylık bakım ücreti ₺</label><input type="text" id="fUcret" inputmode="decimal" placeholder="Ör. 2500"></div>
+      <div class="alan" id="fTutarAlan"><label class="bas" for="fTutar">Teklif tutarı ₺</label><input type="text" id="fTutar" inputmode="decimal" placeholder="Ör. 450000"></div>
+      <div class="alan"><span class="bas" id="fDurumBas">Durum</span><div class="cipler" id="fDurum" role="group" aria-labelledby="fDurumBas"></div></div>
+    </div>
+    <div class="blok">
+      <div class="yan">
+        <div class="alan"><label class="bas" for="fTeklifT">Teklif tarihi</label><input type="date" id="fTeklifT"></div>
+        <div class="alan"><label class="bas" for="fTakip">Sonra aranacak</label><input type="date" id="fTakip"></div>
+      </div>
+      <div class="hizli" id="fHizli"><button type="button" data-g="2">2 gün sonra</button><button type="button" data-g="7">1 hafta sonra</button><button type="button" data-g="30">1 ay sonra</button><button type="button" data-g="">Arama yok</button></div>
+      <div class="alan" style="margin-top:14px"><label class="bas" for="fNot">Not</label><textarea id="fNot" placeholder="Kaç asansör, kat sayısı, rakip teklif, kaybedildiyse neden…"></textarea></div>
+      <div class="iz" id="fIz"></div>
+    </div>
+    <button type="button" class="koyu-dugme" id="fKazan" hidden>🏢 Kazanıldı · Bina Defteri'ne aç</button>
+    <a class="ikincil" id="fBinaAc" hidden style="display:block;text-align:center;text-decoration:none;margin-top:10px">Bina Defteri'nde aç ›</a>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="fKaydet" type="button">Kaydet</button></div></div>
+</div>
+
+<script src="lib/ayar.js?v=1"></script>
+<script src="lib/ortak.js?v=5"></script>
+<script>
+{
+  const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
+  const TURLER = ['Bakım sözleşmesi', 'Montaj', 'Revizyon', 'Onarım'];
+  const DURUMLAR = ['Görüşülecek', 'Teklif verildi', 'Kazanıldı', 'Kaybedildi'];
+  const ACIK = ['Görüşülecek', 'Teklif verildi'];
+  const s = { teklifler: CA.jsonOku('ca_teklifler', []), yuklendi: false, filtre: 'acik', t: null, fTur: '', fDurum: 'Görüşülecek' };
+  const sayi = v => String(v || '').trim().replace(/\./g, '').replace(',', '.');
+
+  function kimYaz() { $('kimDugme').innerHTML = esc(durum.kim ? durum.kim.split(' ')[0] : '?') + ' <b>▾</b>'; }
+  $('kimDugme').addEventListener('click', CA.kimSor);
+  document.querySelectorAll('[data-kapat]').forEach(b => b.addEventListener('click', katmanKapat));
+
+  function yukle() {
+    $('tazele').hidden = false;
+    return sor({ islem: 'teklifler' }).then(r => { s.teklifler = r.teklifler; CA.yaz('ca_teklifler', JSON.stringify(r.teklifler)); s.yuklendi = true; ciz(); })
+      .catch(e => { tost(e.message, true); ciz(); }).finally(() => { $('tazele').hidden = true; });
+  }
+  const aranacak = t => ACIK.includes(t.durum) && t.takipTarihi && t.takipTarihi <= CA.bugun();
+  function tutarYazi(t) { return t.tur === 'Bakım sözleşmesi' ? (t.aylikUcret ? CA.tl(t.aylikUcret) + '/ay' : '') : (t.tutar ? CA.tl(t.tutar) : ''); }
+
+  function ciz() {
+    const l = s.teklifler, acik = l.filter(t => ACIK.includes(t.durum)), ara = acik.filter(aranacak);
+    const kaz = l.filter(t => t.durum === 'Kazanıldı'), kay = l.filter(t => t.durum === 'Kaybedildi');
+    const toplam = acik.filter(t => t.tur !== 'Bakım sözleşmesi').reduce((n, t) => n + (Number(t.tutar) || 0), 0);
+    const aylik = acik.filter(t => t.tur === 'Bakım sözleşmesi').reduce((n, t) => n + (Number(t.aylikUcret) || 0), 0);
+    const yil = String(new Date().getFullYear()), kazY = kaz.filter(t => (t.guncelleme || t.olusturma).startsWith(yil)).length, kayY = kay.filter(t => (t.guncelleme || t.olusturma).startsWith(yil)).length;
+    $('ozet').innerHTML = '<div class="ozet"><div class="ust-yazi">Açık teklifler</div><div class="sayi">' + acik.length + ' <small>' + (ara.length ? ara.length + ' kişi bugün aranacak' : 'bugün aranacak yok') + '</small></div>' +
+      '<div class="alt-yazi">' + [toplam ? CA.tl(toplam) + ' montaj/revizyon' : '', aylik ? CA.tl(aylik) + '/ay bakım' : '', yil + ': ' + kazY + ' kazanıldı, ' + kayY + ' kaybedildi'].filter(Boolean).join(' · ') + '</div></div>';
+    const f = { ara: ['Bugün aranacak', ara], acik: ['Açık', acik], kazanildi: ['Kazanıldı', kaz], kaybedildi: ['Kaybedildi', kay] };
+    $('filtre').innerHTML = Object.keys(f).map(k => '<button type="button" class="cip" data-f="' + k + '" aria-pressed="' + (s.filtre === k) + '">' + f[k][0] + ' ' + f[k][1].length + '</button>').join('');
+    let g = f[s.filtre][1].slice();
+    if (s.filtre === 'acik' || s.filtre === 'ara') g.sort((a, b) => (a.takipTarihi || '9999').localeCompare(b.takipTarihi || '9999'));
+    if (!s.yuklendi && !g.length) { $('liste').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; return; }
+    if (!g.length) { $('liste').innerHTML = '<div class="bos"><b>Bu listede iş yok</b>' + (s.filtre === 'acik' ? '“Yeni iş / teklif” ile görüştüğünüz binayı ekleyin.' : '') + '</div>'; return; }
+    $('liste').innerHTML = g.map(kart).join('');
+  }
+  function kart(t) {
+    const tel = CA.telTemiz(t.telefon), bug = CA.bugun();
+    const tk = ACIK.includes(t.durum) && t.takipTarihi ? (t.takipTarihi < bug ? ['gecti', 'Aranacaktı: ' + CA.kisaTarih(t.takipTarihi) + ' (' + CA.gunFarki(t.takipTarihi, bug) + ' gün geçti)'] :
+      t.takipTarihi === bug ? ['bugun', 'Bugün aranacak'] : ['', 'Sonra aranacak: ' + CA.kisaTarih(t.takipTarihi)]) : null;
+    return '<div class="kart teklif" data-id="' + esc(t.id) + '"><div class="bas-satir"><span class="ad">' + esc(t.ad) + '</span><span class="tutar">' + esc(tutarYazi(t)) + '</span></div>' +
+      '<div class="ikincil-yazi">' + esc([t.adres, t.semt].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="alt">' + (t.tur ? '<span class="rozet t-teklif">' + esc(t.tur) + '</span>' : '') +
+      '<span class="rozet ' + (t.durum === 'Kazanıldı' ? 'tamam' : t.durum === 'Kaybedildi' ? 'kisi' : t.durum === 'Teklif verildi' ? 'uyari' : '') + '">' + esc(t.durum) + '</span>' +
+      (t.teklifTarihi ? '<span class="bos-yazi" style="font-size:13px;color:var(--soluk)">Teklif ' + esc(CA.kisaTarih(t.teklifTarihi)) + '</span>' : '') + '</div>' +
+      (tk ? '<div class="takip ' + tk[0] + '">📞 ' + esc(tk[1]) + '</div>' : '') +
+      (t.not ? '<div class="metin">' + esc(t.not) + '</div>' : '') +
+      '<div class="dugmeler">' + (t.yetkili ? '<span class="ikincil-yazi" style="margin:0;align-self:center">' + esc(t.yetkili) + '</span>' : '') +
+      (tel ? '<a href="tel:+' + tel + '">📞 Ara</a><a href="https://wa.me/' + tel + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') +
+      (t.binaId ? '<button type="button" data-bina="' + esc(t.binaId) + '">🏢 Binayı aç</button>' : '') + '</div></div>';
+  }
+  $('filtre').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.filtre = c.dataset.f; ciz(); } });
+  $('liste').addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    const b = e.target.closest('[data-bina]'); if (b) { CA.yaz('ca_ac', JSON.stringify({ binaId: b.dataset.bina })); location.href = 'binalar.html'; return; }
+    const k = e.target.closest('.teklif'); if (k) formAc(s.teklifler.find(x => x.id === k.dataset.id));
+  });
+
+  /* ---------- Form ---------- */
+  $('yeniDugme').addEventListener('click', () => formAc(null));
+  function formAc(t) {
+    s.t = t; s.yeniBina = null; $('fHata').hidden = true; $('fBaslik').textContent = t ? t.ad : 'Yeni iş';
+    $('fAd').value = t ? t.ad : ''; $('fAdres').value = t ? t.adres : ''; $('fSemt').value = t ? t.semt : '';
+    $('fYetkili').value = t ? t.yetkili : ''; $('fTel').value = t ? t.telefon : '';
+    s.fTur = t ? t.tur : 'Bakım sözleşmesi'; s.fDurum = t ? t.durum : 'Görüşülecek';
+    $('fUcret').value = t ? t.aylikUcret || '' : ''; $('fTutar').value = t ? t.tutar || '' : '';
+    $('fTeklifT').value = t ? t.teklifTarihi || '' : ''; $('fTakip').value = t ? t.takipTarihi || '' : CA.ymd(CA.gunEkle(new Date(), 2));
+    $('fNot').value = t ? t.not : '';
+    $('fIz').textContent = t ? 'Açan: ' + (t.acan || '—') + ' · ' + t.olusturma + (t.guncelleyen ? ' · Son değiştiren: ' + t.guncelleyen + ' · ' + t.guncelleme : '') : '';
+    turCiz(); katmanAc('formKatman');
+    if (!t) setTimeout(() => $('fAd').focus(), 80);
+  }
+  function turCiz() {
+    $('fTur').innerHTML = TURLER.map(x => '<button type="button" class="cip" data-t="' + esc(x) + '" aria-pressed="' + (s.fTur === x) + '">' + esc(x) + '</button>').join('');
+    $('fDurum').innerHTML = DURUMLAR.map(x => '<button type="button" class="cip" data-d="' + esc(x) + '" aria-pressed="' + (s.fDurum === x) + '">' + esc(x) + '</button>').join('');
+    $('fUcretAlan').hidden = s.fTur !== 'Bakım sözleşmesi'; $('fTutarAlan').hidden = s.fTur === 'Bakım sözleşmesi';
+    const bina = s.t && s.t.binaId;
+    $('fKazan').hidden = !!bina || s.fDurum === 'Kaybedildi'; $('fBinaAc').hidden = !bina;
+  }
+  $('fTur').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.fTur = c.dataset.t; turCiz(); } });
+  $('fDurum').addEventListener('click', e => {
+    const c = e.target.closest('.cip'); if (!c) return; s.fDurum = c.dataset.d;
+    if (s.fDurum === 'Teklif verildi' && !$('fTeklifT').value) $('fTeklifT').value = CA.bugun();
+    if (!ACIK.includes(s.fDurum)) $('fTakip').value = '';
+    turCiz();
+  });
+  $('fHizli').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('fTakip').value = b.dataset.g ? CA.ymd(CA.gunEkle(new Date(), Number(b.dataset.g))) : ''; });
+  $('fBinaAc').addEventListener('click', e => { e.preventDefault(); CA.yaz('ca_ac', JSON.stringify({ binaId: s.t.binaId })); location.href = 'binalar.html'; });
+
+  function veri() {
+    return { id: s.t ? s.t.id : '', ad: $('fAd').value.trim(), adres: $('fAdres').value.trim(), semt: $('fSemt').value.trim(), yetkili: $('fYetkili').value.trim(),
+      telefon: $('fTel').value.trim(), tur: s.fTur, aylikUcret: s.fTur === 'Bakım sözleşmesi' ? sayi($('fUcret').value) : '', tutar: s.fTur === 'Bakım sözleşmesi' ? '' : sayi($('fTutar').value),
+      durum: s.fDurum, teklifTarihi: $('fTeklifT').value, takipTarihi: ACIK.includes(s.fDurum) ? $('fTakip').value : '', not: $('fNot').value.trim() };
+  }
+  function denetle(v) {
+    if (!v.ad) return 'Bina ya da müşteri adını yazın.';
+    if (!v.tur) return 'İşin türünü seçin.';
+    if ((v.aylikUcret && isNaN(Number(v.aylikUcret))) || (v.tutar && isNaN(Number(v.tutar)))) return 'Tutar sayı olmalı (ör. 2500).';
+    return '';
+  }
+  const hata = m => { $('fHata').hidden = false; $('fHata').textContent = m; $('formKatman').scrollTop = 0; };
+  function kaydetTeklif(v) {
+    return sor({ islem: 'teklifKaydet', veri: v, istekId: v.id ? '' : CA.istekId(v) }).then(r => {
+      s.teklifler = s.teklifler.filter(x => x.id !== r.teklif.id).concat(r.teklif).sort((a, b) => b.olusturma.localeCompare(a.olusturma));
+      CA.yaz('ca_teklifler', JSON.stringify(s.teklifler)); return r.teklif;
+    });
+  }
+  $('fKaydet').addEventListener('click', () => {
+    const v = veri(), m = denetle(v); if (m) return hata(m);
+    const d = $('fKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+    kaydetTeklif(v).then(t => { ciz(); katmanKapat(); tost(t.durum === 'Kazanıldı' && !t.binaId ? 'Kaydedildi. Binayı deftere açmak için “Kazanıldı · Bina Defteri’ne aç”a basın.' : 'Kaydedildi'); })
+      .catch(e => hata(e.message)).finally(() => { d.disabled = false; d.textContent = 'Kaydet'; });
+  });
+  $('fKazan').addEventListener('click', () => {
+    const v = Object.assign(veri(), { durum: 'Kazanıldı', takipTarihi: '' }), m = denetle(v); if (m) return hata(m);
+    const d = $('fKazan'); d.disabled = true; d.textContent = 'Bina açılıyor…';
+    const binaAc = s.yeniBina ? Promise.resolve({ bina: s.yeniBina }) : sor({ islem: 'binaKaydet', veri: { ad: v.ad, adres: v.adres, semt: v.semt, yonetici: v.yetkili, yoneticiTel: v.telefon, aylikUcret: v.aylikUcret,
+      asansorler: [{ ad: 'Asansör', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }], sozlesme: v.tur + (v.tutar ? ' · ' + CA.tl(v.tutar) : '') + ' · ' + CA.kisaTarih(CA.bugun()) + ' kazanıldı', not: v.not, konum: '', harita: '' } });
+    binaAc.then(r => { s.yeniBina = r.bina; return kaydetTeklif(Object.assign(v, { binaId: r.bina.id })).then(() => {
+        s.yeniBina = null; CA.yaz('ca_ac', JSON.stringify({ binaId: r.bina.id })); tost('Bina deftere açıldı'); setTimeout(() => { location.href = 'binalar.html'; }, 600);
+      }); })
+      .catch(e => { hata(e.message); d.disabled = false; d.textContent = '🏢 Kazanıldı · Bina Defteri\'ne aç'; });
+  });
+
+  CA.basla('Yeni İşler', () => { $('ana').hidden = false; kimYaz(); ciz(); yukle(); }, kimYaz);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) yukle(); });
+}
+</script>
+</body>
+</html>

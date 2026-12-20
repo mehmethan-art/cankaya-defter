@@ -5,13 +5,17 @@
 
 const SAYFALAR = {
   Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'konum', 'harita', 'aylikUcret', 'yorumIstendi'],
-  Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'donem'],
+  Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'donem', 'kontrol', 'arizaId'],
   Guzergah: ['id', 'tarih', 'sira', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'kayitId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'konum', 'harita'],
+  Arizalar: ['id', 'binaId', 'yer', 'adres', 'asansor', 'arayan', 'telefon', 'sikayet', 'aciklama', 'acil', 'atanan', 'durum', 'kayitId', 'kapandi', 'not',
+    'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'konum'],
+  Teklifler: ['id', 'ad', 'adres', 'semt', 'yetkili', 'telefon', 'tur', 'tutar', 'aylikUcret', 'durum', 'teklifTarihi', 'takipTarihi', 'not', 'binaId',
+    'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
   Personel: ['ad'],
   Fotolar:  ['istekId', 'dosyaId', 'tarih'],
   Ayarlar:  ['anahtar', 'deger']
 };
-const JSON_ALANLAR = { asansorler: 1, fotolar: 1, yapan: 1, personel: 1 };
+const JSON_ALANLAR = { asansorler: 1, fotolar: 1, yapan: 1, personel: 1, kontrol: 1, atanan: 1 };
 
 /* ---------- Kurulum (bir kez, düzenleyiciden) ---------- */
 function kurulum() {
@@ -44,7 +48,7 @@ function doPost(e) {
   let g;
   try { g = JSON.parse(e.postData.contents); } catch (x) { return cevap({ ok: false, hata: 'Geçersiz istek' }); }
   if (!g || String(g.kod || '') !== String(ayar('KOD'))) return cevap({ ok: false, kodHatali: true, hata: 'Ekip kodu hatalı.' });
-  const islemler = { konumCoz, giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
+  const islemler = { arizalar, arizaKaydet, teklifler, teklifKaydet, konumCoz, giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
   const f = islemler[g.islem];
   if (!f) return cevap({ ok: false, hata: 'Bilinmeyen işlem' });
   const yazma = /Kaydet|Ekle|Sil|Yukle/.test(g.islem);
@@ -64,7 +68,16 @@ function doGet() { return cevap({ ok: true, ad: 'Çankaya Asansör Defter' }); }
 function cevap(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- Tablo yardımcıları ---------- */
-function sayfa(ad) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ad); }
+function sayfa(ad) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName(ad);
+  if (!s && SAYFALAR[ad]) {                          // yeni eklenen sayfa (Arızalar, Teklifler): ilk kullanımda kendiliğinden açılır
+    s = ss.insertSheet(ad); const b = SAYFALAR[ad];
+    s.getRange(1, 1, 1, b.length).setValues([b]).setFontWeight('bold'); s.setFrozenRows(1);
+    s.getRange(1, 1, s.getMaxRows(), b.length).setNumberFormat('@');
+  }
+  return s;
+}
 function tablo(ad) {
   const s = sayfa(ad), b = SAYFALAR[ad], n = s.getLastRow() - 1;
   if (n < 1) return [];
@@ -161,7 +174,7 @@ function kayitKaydet(g) {
   const t = tablo('Kayitlar');
   if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { kayit: temiz(ayni) }; }
   let o = v.id ? t.find(x => x.id === v.id) : null;
-  const alanlar = ['binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'donem'];
+  const alanlar = ['binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'donem', 'kontrol', 'arizaId'];
   if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
   else {
     o = { id: yeniId('k'), acan: g.kim || '', olusturma: simdi(), istekId: g.istekId || '' };
@@ -171,6 +184,10 @@ function kayitKaydet(g) {
   if (o.durakId) {                                   // güzergahtan gelen kayıt: durağı bu kayda bağla ve "Yapıldı" yap
     const d = tablo('Guzergah').find(x => x.id === o.durakId);
     if (d) { d.kayitId = o.id; if (d.durum !== 'İptal') d.durum = 'Yapıldı'; d.guncelleyen = g.kim || ''; d.guncelleme = simdi(); satirYaz('Guzergah', d); }
+  }
+  if (o.arizaId) {                                   // arızadan gelen kayıt: arızayı kapat
+    const a = tablo('Arizalar').find(x => x.id === o.arizaId);
+    if (a) { a.kayitId = o.id; a.durum = 'Çözüldü'; if (!a.kapandi) a.kapandi = simdi(); a.binaId = a.binaId || o.binaId; a.guncelleyen = g.kim || ''; a.guncelleme = simdi(); satirYaz('Arizalar', a); }
   }
   return { kayit: temiz(o) };
 }
@@ -272,4 +289,52 @@ function konumAyikla(url) {
   let ad = p ? p[1] : (q && !/^-?\d/.test(q[1]) ? q[1] : '');
   ad = ad.replace(/\+/g, ' ').trim();
   return { konum: m ? (+m[1]).toFixed(6) + ',' + (+m[2]).toFixed(6) : '', ad: ad };
+}
+
+/* ---------- Arızalar ---------- */
+function arizalar() {
+  const sinir = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), 'Europe/Istanbul', 'yyyy-MM-dd');
+  const l = tablo('Arizalar').filter(x => x.silindi !== '1' && (['Çözüldü', 'İptal'].indexOf(x.durum) < 0 || String(x.kapandi || x.guncelleme).slice(0, 10) >= sinir)).map(temiz);
+  l.sort((a, b) => b.olusturma.localeCompare(a.olusturma));
+  return { arizalar: l, personel: personelListe() };
+}
+function arizaKaydet(g) {
+  const v = g.veri || {};
+  const t = tablo('Arizalar');
+  if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { ariza: temiz(ayni) }; }
+  let o = v.id ? t.find(x => x.id === v.id) : null;
+  if (!o && !String(v.yer || '').trim()) throw new Error('Bina adını girin.');
+  const alanlar = ['binaId', 'yer', 'adres', 'asansor', 'arayan', 'telefon', 'sikayet', 'aciklama', 'acil', 'atanan', 'durum', 'not', 'silindi', 'konum'];
+  if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
+  else {
+    o = { id: yeniId('a'), acan: g.kim || '', olusturma: v.olusturma && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v.olusturma) ? v.olusturma : simdi(), istekId: g.istekId || '', kayitId: '', kapandi: '' };
+    alanlar.forEach(k => { o[k] = v[k] == null ? '' : v[k]; });
+    if (!o.durum) o.durum = 'Açık';
+  }
+  if (['Çözüldü', 'İptal'].indexOf(o.durum) >= 0) { if (!o.kapandi) o.kapandi = simdi(); } else o.kapandi = '';
+  satirYaz('Arizalar', o);
+  return { ariza: temiz(o) };
+}
+
+/* ---------- Teklifler / yeni işler ---------- */
+function teklifler() {
+  const l = tablo('Teklifler').filter(x => x.silindi !== '1').map(temiz);
+  l.sort((a, b) => b.olusturma.localeCompare(a.olusturma));
+  return { teklifler: l, personel: personelListe() };
+}
+function teklifKaydet(g) {
+  const v = g.veri || {};
+  const t = tablo('Teklifler');
+  if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { teklif: temiz(ayni) }; }
+  let o = v.id ? t.find(x => x.id === v.id) : null;
+  if ((!o || 'ad' in v) && !String(v.ad || '').trim()) throw new Error('Bina ya da müşteri adını girin.');
+  const alanlar = ['ad', 'adres', 'semt', 'yetkili', 'telefon', 'tur', 'tutar', 'aylikUcret', 'durum', 'teklifTarihi', 'takipTarihi', 'not', 'binaId', 'silindi'];
+  if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
+  else {
+    o = { id: yeniId('t'), acan: g.kim || '', olusturma: simdi(), istekId: g.istekId || '' };
+    alanlar.forEach(k => { o[k] = v[k] == null ? '' : v[k]; });
+    if (!o.durum) o.durum = 'Görüşülecek';
+  }
+  satirYaz('Teklifler', o);
+  return { teklif: temiz(o) };
 }

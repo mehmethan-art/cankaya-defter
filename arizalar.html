@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arızalar · Çankaya Asansör</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f4f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Defter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="lib/ortak.css?v=5">
+<style>
+  .ozet{background:var(--koyu);color:#fff;border-radius:18px;padding:16px;margin:14px 0 12px}
+  .ozet .ust-yazi{font-size:13px;color:#c9cfd6}
+  .ozet .sayi{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0 2px}
+  .ozet .sayi small{font-size:16px;font-weight:500;color:#c9cfd6}
+  .ozet .alt-yazi{font-size:14px;color:#dfe3e8}
+  .filtreler{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .filtreler::-webkit-scrollbar{display:none}
+  .filtreler .cip{flex:none;padding:8px 13px;font-size:14px;min-height:38px}
+  .ariza.acil{border-color:#e9a39c;box-shadow:inset 4px 0 0 var(--hata)}
+  .ariza .sure{margin-left:auto;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ariza .sure.uzun{color:var(--hata)}
+  .ariza .dugmeler{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .ariza .dugmeler a,.ariza .dugmeler button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--cizgi);border-radius:999px;padding:8px 12px;font-size:14px;
+    color:var(--yazi);text-decoration:none;background:#fff;cursor:pointer;min-height:40px}
+  .ariza .dugmeler .coz{background:var(--koyu);border-color:var(--koyu);color:#fff;font-weight:600}
+  .ariza .dugmeler [aria-pressed=true]{background:var(--uyari-acik);border-color:#ecd5a6;color:var(--uyari);font-weight:600}
+  .oneriler{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .oneriler button{text-align:left;border:1px solid var(--cizgi);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer}
+  .oneriler button span{display:block;font-size:13px;color:var(--soluk)}
+  .secili-bina{display:flex;align-items:center;gap:10px;border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;background:#f8f9fa}
+  .secili-bina div{flex:1;min-width:0}
+  .secili-bina span{display:block;font-size:13px;color:var(--soluk)}
+  .tik{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
+  .tik input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--hata);flex:none}
+</style>
+</head>
+<body>
+
+<div id="ana" hidden>
+  <div class="kap">
+    <header>
+      <div>
+        <a class="geri-menu" href="./">‹ MENÜ</a>
+        <h1>Arızalar<span class="tazele" id="tazele" hidden>güncelleniyor…</span></h1>
+      </div>
+      <button class="kim" id="kimDugme" type="button"></button>
+    </header>
+    <div id="ozet"></div>
+    <div class="filtreler" id="filtre" role="group" aria-label="Arızaları süz"></div>
+    <div class="liste" id="liste"><div class="yukleniyor">Yükleniyor…</div></div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="yeniDugme" type="button">+ Arıza aç</button></div></div>
+</div>
+
+<!-- Arıza formu -->
+<div class="katman" id="formKatman" hidden>
+  <div class="ust"><div class="kap"><h2 id="fBaslik">Yeni arıza</h2><button class="kucuk-dugme" type="button" data-kapat>Kapat</button></div></div>
+  <div class="kap form-govde">
+    <div id="fHata" class="hata-kutu" hidden></div>
+    <div class="blok">
+      <div class="alan">
+        <span class="bas">Bina</span>
+        <div id="fBinaSecili" hidden></div>
+        <div id="fBinaAraAlan">
+          <input type="search" id="fBinaAra" placeholder="Bina adı yazın…" autocomplete="off" aria-label="Bina ara">
+          <div class="oneriler" id="fOneriler"></div>
+          <div class="bilgi">Defterde yoksa adını yazın, adresini aşağıya girin.</div>
+        </div>
+      </div>
+      <div class="alan" id="fAdresAlan"><label class="bas" for="fAdres">Adres</label><input type="text" id="fAdres" placeholder="Mahalle, sokak, numara"></div>
+      <div class="alan" id="fAsansorAlan" hidden><label class="bas" for="fAsansor">Hangi asansör?</label><select id="fAsansor"></select></div>
+    </div>
+    <div class="blok">
+      <div class="alan"><span class="bas" id="fSikBas">Şikâyet</span><div class="cipler" id="fSikayet" role="group" aria-labelledby="fSikBas"></div></div>
+      <div class="alan"><label class="tik"><input type="checkbox" id="fAcil"><span><b>Acil</b> — içeride insan var ya da bina tamamen asansörsüz kaldı</span></label></div>
+      <div class="alan"><label class="bas" for="fAciklama">Arayanın anlattığı <small>(isteğe bağlı)</small></label><textarea id="fAciklama" placeholder="3. katta durdu, kapı açılmıyor…" style="min-height:64px"></textarea></div>
+    </div>
+    <div class="blok">
+      <div class="yan">
+        <div class="alan"><label class="bas" for="fArayan">Arayan</label><input type="text" id="fArayan" autocapitalize="words" placeholder="Adı"></div>
+        <div class="alan"><label class="bas" for="fTel">Telefonu</label><input type="tel" id="fTel" inputmode="tel" placeholder="05xx…"></div>
+      </div>
+      <div class="alan"><span class="bas">Kim ilgilenecek?</span><div class="cipler" id="fAtanan"></div></div>
+      <div class="alan" id="fDurumAlan" hidden><span class="bas" id="fDurumBas">Durum</span><div class="cipler" id="fDurum" role="group" aria-labelledby="fDurumBas"></div></div>
+      <div class="alan"><label class="bas" for="fNot">Ekip notu <small>(isteğe bağlı)</small></label><textarea id="fNot" style="min-height:60px" placeholder="Parça siparişi verildi, yarın gelecek…"></textarea></div>
+      <div class="iz" id="fIz"></div>
+    </div>
+  </div>
+  <div class="alt-cubuk"><div class="kap"><button class="ana-dugme" id="fKaydet" type="button">Arızayı kaydet</button></div></div>
+</div>
+
+<!-- Defterde olmayan binanın arızasını kapatma -->
+<div class="katman" id="kapatKatman" hidden>
+  <div class="ust"><div class="kap"><h2>Arıza çözüldü</h2><button class="kucuk-dugme" type="button" data-kapat>Vazgeç</button></div></div>
+  <div class="kap form-govde">
+    <div id="kHata" class="hata-kutu" hidden></div>
+    <div class="blok">
+      <p style="margin:0 0 6px"><b id="kAd"></b> Bina Defteri'nde yok.</p>
+      <div class="bilgi" style="margin:0">Binayı deftere eklerseniz arıza kaydı oraya işlenir ve yöneticiye giden raporda görünür.</div>
+    </div>
+    <button type="button" class="ana-dugme" id="kEkle">Binayı deftere ekle ve kaydı işle</button>
+    <button type="button" class="ikincil" id="kSadece" style="margin-top:10px">Sadece arızayı kapat</button>
+  </div>
+</div>
+
+<script src="lib/ayar.js?v=1"></script>
+<script src="lib/ortak.js?v=5"></script>
+<script>
+{
+  const { $, esc, sor, tost, katmanAc, katmanKapat, durum } = CA;
+  const SIKAYET = ['İçinde insan kaldı', 'Çalışmıyor', 'Kapı açılmıyor / kapanmıyor', 'Katta durmuyor / hizasız', 'Ses / sarsıntı', 'Buton / ekran', 'Diğer'];
+  const DURUMLAR = ['Açık', 'Yolda', 'Parça bekleniyor', 'Çözüldü', 'İptal'];
+  const ACIK = ['Açık', 'Yolda', 'Parça bekleniyor'];
+  const s = {
+    arizalar: CA.jsonOku('ca_arizalar', []), binalar: CA.jsonOku('ca_binalar', []), yuklendi: false, filtre: 'acik',
+    a: null, fBina: null, fSikayet: '', fAtanan: [], fDurum: 'Açık', kapat: null
+  };
+  const kucuk = t => String(t || '').toLocaleLowerCase('tr');
+  function simdi() { const d = new Date(); return CA.ymd(d) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  function kimYaz() { $('kimDugme').innerHTML = esc(durum.kim ? durum.kim.split(' ')[0] : '?') + ' <b>▾</b>'; }
+  $('kimDugme').addEventListener('click', CA.kimSor);
+  document.querySelectorAll('[data-kapat]').forEach(b => b.addEventListener('click', katmanKapat));
+
+  function yukle() {
+    $('tazele').hidden = false;
+    return Promise.all([sor({ islem: 'arizalar' }), sor({ islem: 'binalar' }).catch(() => null)]).then(([a, b]) => {
+      s.arizalar = a.arizalar; CA.yaz('ca_arizalar', JSON.stringify(a.arizalar));
+      if (b) { s.binalar = b.binalar; CA.yaz('ca_binalar', JSON.stringify(b.binalar)); }
+      s.yuklendi = true; ciz();
+    }).catch(e => { tost(e.message, true); ciz(); }).finally(() => { $('tazele').hidden = true; });
+  }
+  function hepsi() {
+    const bek = CA.bekleyenler('arizaKaydet');
+    return s.arizalar.filter(a => !bek.some(b => b.id === a.id)).concat(bek);
+  }
+
+  /* ---------- Liste ---------- */
+  function ciz() {
+    const l = hepsi(), acik = l.filter(a => ACIK.includes(a.durum)), kapanan = l.filter(a => !ACIK.includes(a.durum));
+    acik.sort((a, b) => (b.acil === '1') - (a.acil === '1') || a.olusturma.localeCompare(b.olusturma));
+    kapanan.sort((a, b) => String(b.kapandi || b.guncelleme || b.olusturma).localeCompare(String(a.kapandi || a.guncelleme || a.olusturma)));
+    const acilSay = acik.filter(a => a.acil === '1').length, enEski = acik.slice().sort((a, b) => a.olusturma.localeCompare(b.olusturma))[0];
+    $('ozet').innerHTML = '<div class="ozet"><div class="ust-yazi">Açık arızalar</div><div class="sayi">' + acik.length + ' <small>' +
+      (acilSay ? acilSay + ' acil' : 'acil yok') + '</small></div><div class="alt-yazi">' +
+      (enEski ? 'En eskisi ' + esc(CA.sureYazi(enEski.olusturma)) + ' bekliyor · ' + esc(enEski.yer) : 'Bekleyen arıza yok') + '</div></div>';
+    $('filtre').innerHTML = [['acik', 'Açık ' + acik.length], ['kapanan', 'Kapanan ' + kapanan.length]]
+      .map(f => '<button type="button" class="cip" data-f="' + f[0] + '" aria-pressed="' + (s.filtre === f[0]) + '">' + f[1] + '</button>').join('');
+    const g = s.filtre === 'acik' ? acik : kapanan;
+    if (!s.yuklendi && !g.length) { $('liste').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; return; }
+    if (!g.length) { $('liste').innerHTML = '<div class="bos"><b>' + (s.filtre === 'acik' ? 'Açık arıza yok' : 'Son 45 günde kapanan arıza yok') + '</b>' + (s.filtre === 'acik' ? 'Yönetici arayınca “Arıza aç” ile kaydedin.' : '') + '</div>'; return; }
+    $('liste').innerHTML = g.map(kart).join('');
+  }
+  function kart(a) {
+    const acik = ACIK.includes(a.durum), sure = CA.sureYazi(a.olusturma, acik ? '' : a.kapandi), dk = dakika(a.olusturma);
+    const tel = CA.telTemiz(a.telefon), b = s.binalar.find(x => x.id === a.binaId);
+    const hedef = a.konum || (b && b.konum) || (a.adres ? encodeURIComponent(a.adres + (/ankara/i.test(a.adres) ? '' : ', Ankara')) : '');
+    return '<div class="kart ariza' + (a.acil === '1' && acik ? ' acil' : '') + '" data-id="' + esc(a.id) + '">' +
+      '<div class="bas-satir"><span class="ad">' + esc(a.yer) + '</span>' + (a.asansor ? '<span class="ikincil-yazi" style="margin:0">' + esc(a.asansor) + '</span>' : '') +
+      '<span class="sure' + (acik && dk > 240 ? ' uzun' : '') + '">' + (acik ? '⏱ ' : '') + esc(sure) + '</span></div>' +
+      '<div class="alt" style="margin-top:6px">' + (a.acil === '1' ? '<span class="rozet gecmis">🚨 Acil</span>' : '') + (a.sikayet ? '<span class="rozet t-ariza">' + esc(a.sikayet) + '</span>' : '') +
+      '<span class="rozet ' + (a.durum === 'Çözüldü' ? 'tamam' : a.durum === 'Açık' ? '' : a.durum === 'İptal' ? 'kisi' : 'uyari') + '">' + esc(a.durum) + '</span>' +
+      (a._bekliyor ? '<span class="rozet bekliyor">⏳ Sinyal bekliyor</span>' : '') + '</div>' +
+      (a.aciklama ? '<div class="metin">' + esc(a.aciklama) + '</div>' : '') +
+      (a.not ? '<div class="metin" style="color:var(--soluk);font-style:italic">' + esc(a.not) + '</div>' : '') +
+      '<div class="ikincil-yazi" style="margin-top:6px">' + esc([a.arayan ? 'Arayan: ' + a.arayan : '', (a.atanan || []).length ? 'İlgilenen: ' + a.atanan.join(', ') : 'Kimse atanmadı', 'Açan: ' + (a.acan || '—') + ' · ' + a.olusturma.slice(11)].filter(Boolean).join(' · ')) + '</div>' +
+      (acik && !a._bekliyor ? '<div class="dugmeler">' +
+        '<button type="button" data-is="Yolda" aria-pressed="' + (a.durum === 'Yolda') + '">🚗 Yolda</button>' +
+        '<button type="button" data-is="Parça bekleniyor" aria-pressed="' + (a.durum === 'Parça bekleniyor') + '">📦 Parça bekleniyor</button>' +
+        (tel ? '<a href="tel:+' + tel + '">📞 Ara</a>' : '') +
+        (hedef ? '<a href="https://www.google.com/maps/dir/?api=1&destination=' + esc(hedef) + '" target="_blank" rel="noopener">📍 Yol</a>' : '') +
+        '<button type="button" data-is="guzergah">🗓 Bugünün güzergahına</button>' +
+        '<button type="button" data-is="coz" class="coz">✓ Çözüldü</button></div>' : '') +
+      (!acik && a.kayitId ? '<div class="alt"><span class="rozet kisi">📒 Deftere işlendi</span></div>' : '') +
+      '</div>';
+  }
+  function dakika(t) { const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/); return m ? (Date.now() - new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5])) / 60000 : 0; }
+
+  $('filtre').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.filtre = c.dataset.f; ciz(); } });
+  $('liste').addEventListener('click', e => {
+    const k = e.target.closest('.ariza'); if (!k) return;
+    const a = hepsi().find(x => x.id === k.dataset.id); if (!a) return;
+    if (e.target.closest('a')) return;
+    const d = e.target.closest('[data-is]');
+    if (a._bekliyor) return tost('Bu arıza sinyal bekliyor. Gönderilince değiştirilebilir.');
+    if (!d) return formAc(a);
+    const is = d.dataset.is;
+    if (is === 'coz') return coz(a);
+    if (is === 'guzergah') return guzergahaEkle(a, d);
+    durumYaz(a, a.durum === is ? 'Açık' : is);
+  });
+  function durumYaz(a, yeni) {
+    return CA.kaydet({ islem: 'arizaKaydet', veri: { id: a.id, durum: yeni } }).then(r => {
+      if (!r.bekliyor) { s.arizalar = s.arizalar.filter(x => x.id !== a.id).concat(r.ariza); CA.yaz('ca_arizalar', JSON.stringify(s.arizalar)); }
+      else { a.durum = yeni; }
+      ciz(); tost(yeni === 'Açık' ? 'Açık olarak işaretlendi' : yeni);
+    }).catch(e => tost(e.message, true));
+  }
+  function guzergahaEkle(a, d) {
+    const b = s.binalar.find(x => x.id === a.binaId);
+    const v = { tarih: CA.bugun(), saat: '', binaId: a.binaId || '', yer: a.yer, adres: a.adres || (b ? [b.adres, b.semt].filter(Boolean).join(', ') : ''), is: 'Arıza',
+      personel: (a.atanan || []).length ? a.atanan : [durum.kim].filter(Boolean), not: [a.sikayet, a.aciklama].filter(Boolean).join(' · '), durum: 'Planlandı',
+      konum: a.konum || (b ? b.konum || '' : ''), harita: b ? b.harita || '' : '' };
+    d.disabled = true;
+    CA.kaydet({ islem: 'durakKaydet', veri: v, istekId: CA.istekId(Object.assign({ arizaId: a.id }, v)) })
+      .then(r => tost(r.bekliyor ? 'Güzergah için saklandı, sinyal gelince eklenecek' : 'Bugünün güzergahına eklendi')).catch(e => tost(e.message, true)).finally(() => { d.disabled = false; });
+  }
+
+  /* ---------- Çözüldü ---------- */
+  function deftereGit(a, binaId) {
+    CA.yaz('ca_aktar', JSON.stringify({ binaId, tur: 'Arıza', arizaId: a.id, yapan: (a.atanan || []).length ? a.atanan : [durum.kim].filter(Boolean),
+      aciklama: [a.sikayet, a.aciklama].filter(Boolean).join(': ') + (a.asansor ? ' (' + a.asansor + ')' : '') }));
+    location.href = 'binalar.html';
+  }
+  function coz(a) {
+    if (a.binaId && s.binalar.some(b => b.id === a.binaId)) return deftereGit(a, a.binaId);
+    s.kapat = a; $('kAd').textContent = a.yer; $('kHata').hidden = true; katmanAc('kapatKatman');
+  }
+  $('kEkle').addEventListener('click', () => {
+    const a = s.kapat, d = $('kEkle'); d.disabled = true; d.textContent = 'Ekleniyor…';
+    sor({ islem: 'binaKaydet', veri: { ad: a.yer, adres: a.adres || '', semt: '', yonetici: a.arayan || '', yoneticiTel: a.telefon || '', konum: a.konum || '', harita: '',
+      asansorler: [{ ad: a.asansor || 'Asansör', tip: 'Elektrikli', kapasite: '', durak: '', tescil: '' }], sozlesme: '', not: '' } })
+      .then(r => sor({ islem: 'arizaKaydet', veri: { id: a.id, binaId: r.bina.id } }).then(() => deftereGit(a, r.bina.id)))
+      .catch(e => { $('kHata').hidden = false; $('kHata').textContent = e.message; d.disabled = false; d.textContent = 'Binayı deftere ekle ve kaydı işle'; });
+  });
+  $('kSadece').addEventListener('click', () => { const a = s.kapat; katmanKapat(); durumYaz(a, 'Çözüldü'); });
+
+  /* ---------- Form ---------- */
+  $('yeniDugme').addEventListener('click', () => formAc(null));
+  function formAc(a) {
+    s.a = a; $('fHata').hidden = true;
+    $('fBaslik').textContent = a ? a.yer : 'Yeni arıza'; $('fKaydet').textContent = a ? 'Kaydet' : 'Arızayı kaydet';
+    s.fBina = a && a.binaId ? s.binalar.find(b => b.id === a.binaId) || null : null;
+    $('fBinaAra').value = a && !s.fBina ? a.yer : ''; $('fAdres').value = a ? a.adres || '' : '';
+    s.fSikayet = a ? a.sikayet : ''; $('fAcil').checked = !!(a && a.acil === '1');
+    $('fAciklama').value = a ? a.aciklama || '' : ''; $('fArayan').value = a ? a.arayan || '' : ''; $('fTel').value = a ? a.telefon || '' : '';
+    s.fAtanan = a ? (a.atanan || []).slice() : []; s.fDurum = a ? a.durum : 'Açık'; $('fNot').value = a ? a.not || '' : '';
+    $('fDurumAlan').hidden = !a;
+    $('fIz').textContent = a ? 'Açan: ' + (a.acan || '—') + ' · ' + a.olusturma + (a.guncelleyen ? ' · Son değiştiren: ' + a.guncelleyen + ' · ' + a.guncelleme : '') : '';
+    binaCiz(a ? a.asansor : ''); sikayetCiz(); atananCiz(); durumCiz(); katmanAc('formKatman');
+    if (!a) setTimeout(() => $('fBinaAra').focus(), 80);
+  }
+  function binaCiz(asansor) {
+    const b = s.fBina;
+    $('fBinaSecili').hidden = !b; $('fBinaAraAlan').hidden = !!b; $('fAdresAlan').hidden = !!b;
+    if (b) $('fBinaSecili').innerHTML = '<div class="secili-bina"><div><b>' + esc(b.ad) + '</b><span>' + esc([b.adres, b.semt].filter(Boolean).join(' · ')) + '</span></div><button type="button" class="kucuk-dugme" id="fBinaDegis">Değiştir</button></div>';
+    const as = b ? (b.asansorler || []).map(x => x.ad).filter(Boolean) : [];
+    $('fAsansorAlan').hidden = as.length < 2;
+    $('fAsansor').innerHTML = '<option value="">Bilinmiyor / hepsi</option>' + as.map(x => '<option' + (x === asansor ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+    oneriCiz();
+  }
+  function oneriCiz() {
+    const q = kucuk($('fBinaAra').value.trim());
+    const l = q ? s.binalar.filter(b => kucuk([b.ad, b.adres, b.semt, b.yonetici].join(' ')).includes(q)).slice(0, 6) : [];
+    $('fOneriler').innerHTML = l.map(b => '<button type="button" data-id="' + esc(b.id) + '"><b>' + esc(b.ad) + '</b><span>' + esc([b.adres, b.semt].filter(Boolean).join(' · ')) + '</span></button>').join('');
+  }
+  $('fBinaAra').addEventListener('input', oneriCiz);
+  $('fOneriler').addEventListener('click', e => {
+    const c = e.target.closest('button[data-id]'); if (!c) return;
+    s.fBina = s.binalar.find(b => b.id === c.dataset.id);
+    if (s.fBina && !$('fArayan').value.trim()) $('fArayan').value = s.fBina.yonetici || '';
+    if (s.fBina && !$('fTel').value.trim()) $('fTel').value = s.fBina.yoneticiTel || '';
+    binaCiz('');
+  });
+  $('fBinaSecili').addEventListener('click', e => { if (e.target.id === 'fBinaDegis') { s.fBina = null; $('fBinaAra').value = ''; binaCiz(''); setTimeout(() => $('fBinaAra').focus(), 50); } });
+  function sikayetCiz() { $('fSikayet').innerHTML = SIKAYET.map(t => '<button type="button" class="cip" data-t="' + esc(t) + '" aria-pressed="' + (s.fSikayet === t) + '">' + esc(t) + '</button>').join(''); }
+  $('fSikayet').addEventListener('click', e => {
+    const c = e.target.closest('.cip'); if (!c) return;
+    s.fSikayet = s.fSikayet === c.dataset.t ? '' : c.dataset.t;
+    if (s.fSikayet === 'İçinde insan kaldı') $('fAcil').checked = true;
+    sikayetCiz();
+  });
+  function atananCiz() {
+    const l = Array.from(new Set(durum.personel.concat(s.fAtanan)));
+    $('fAtanan').innerHTML = l.map(p => '<button type="button" class="cip" data-a="' + esc(p) + '" aria-pressed="' + s.fAtanan.includes(p) + '">' + esc(p) + '</button>').join('');
+  }
+  $('fAtanan').addEventListener('click', e => { const c = e.target.closest('.cip'); if (!c) return; const p = c.dataset.a; s.fAtanan = s.fAtanan.includes(p) ? s.fAtanan.filter(x => x !== p) : s.fAtanan.concat(p); atananCiz(); });
+  function durumCiz() { $('fDurum').innerHTML = DURUMLAR.map(t => '<button type="button" class="cip" data-d="' + esc(t) + '" aria-pressed="' + (s.fDurum === t) + '">' + esc(t) + '</button>').join(''); }
+  $('fDurum').addEventListener('click', e => { const c = e.target.closest('.cip'); if (c) { s.fDurum = c.dataset.d; durumCiz(); } });
+
+  $('fKaydet').addEventListener('click', () => {
+    const hata = m => { $('fHata').hidden = false; $('fHata').textContent = m; $('formKatman').scrollTop = 0; };
+    const b = s.fBina, yer = b ? b.ad : $('fBinaAra').value.trim();
+    if (!yer) return hata('Binayı seçin ya da adını yazın.');
+    if (!s.fSikayet) return hata('Şikâyeti seçin.');
+    const v = { id: s.a ? s.a.id : '', binaId: b ? b.id : '', yer, adres: b ? [b.adres, b.semt].filter(Boolean).join(', ') : $('fAdres').value.trim(),
+      konum: b ? b.konum || '' : (s.a ? s.a.konum || '' : ''), asansor: $('fAsansor').value, sikayet: s.fSikayet, acil: $('fAcil').checked ? '1' : '',
+      aciklama: $('fAciklama').value.trim(), arayan: $('fArayan').value.trim(), telefon: $('fTel').value.trim(), atanan: s.fAtanan, not: $('fNot').value.trim(),
+      durum: s.a ? s.fDurum : 'Açık' };
+    if (!s.a) v.olusturma = simdi();
+    const deftere = s.a && s.fDurum === 'Çözüldü' && s.a.durum !== 'Çözüldü';   /* çözüldü işaretlenince önce deftere işlenir; kayıt kaydedilince arıza kapanır */
+    if (deftere) v.durum = s.a.durum;
+    const d = $('fKaydet'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+    CA.kaydet({ islem: 'arizaKaydet', veri: v }).then(r => {
+      if (deftere) { katmanKapat(); return setTimeout(() => coz(r.ariza), 250); }
+      if (!r.bekliyor) { s.arizalar = s.arizalar.filter(x => x.id !== r.ariza.id).concat(r.ariza); CA.yaz('ca_arizalar', JSON.stringify(s.arizalar)); }
+      if (!s.a) s.filtre = 'acik';
+      ciz(); katmanKapat(); tost(r.bekliyor ? 'İnternet yok: arıza telefonda saklandı, sinyal gelince gönderilecek' : 'Kaydedildi');
+    }).catch(e => hata(e.message)).finally(() => { d.disabled = false; d.textContent = s.a ? 'Kaydet' : 'Arızayı kaydet'; });
+  });
+
+  CA.onPersonel = () => { if (!$('formKatman').hidden) atananCiz(); };
+  CA.onGonderildi = islem => { if (islem === 'arizaKaydet') yukle(); };
+  CA.basla('Arızalar', () => { $('ana').hidden = false; kimYaz(); ciz(); yukle(); }, kimYaz);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) yukle(); });
+  setInterval(() => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) { ciz(); } }, 60000);
+  setInterval(() => { if (!document.hidden && !$('ana').hidden && $('formKatman').hidden) yukle(); }, 180000);
+}
+</script>
+</body>
+</html>
