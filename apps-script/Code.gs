@@ -4,8 +4,8 @@
    Sonra Dağıt → Yeni dağıtım → Web uygulaması (Çalıştıran: Ben, Erişim: Herkes). */
 
 const SAYFALAR = {
-  Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'konum', 'harita'],
-  Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId'],
+  Binalar:  ['id', 'ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'konum', 'harita', 'aylikUcret', 'yorumIstendi'],
+  Kayitlar: ['id', 'binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'donem'],
   Guzergah: ['id', 'tarih', 'sira', 'saat', 'binaId', 'yer', 'adres', 'is', 'personel', 'not', 'durum', 'kayitId', 'acan', 'olusturma', 'guncelleyen', 'guncelleme', 'silindi', 'istekId', 'konum', 'harita'],
   Personel: ['ad'],
   Fotolar:  ['istekId', 'dosyaId', 'tarih'],
@@ -111,22 +111,33 @@ function personelEkle(g) {
 
 function binalar() {
   const k = tablo('Kayitlar').filter(x => x.silindi !== '1');
-  const son = {}, say = {};
+  const son = {}, say = {}, bakim = {}, muayene = {}, odenen = {};
   k.forEach(x => {
-    say[x.binaId] = (say[x.binaId] || 0) + 1;
-    if (!son[x.binaId] || x.tarih > son[x.binaId].tarih) son[x.binaId] = { tarih: x.tarih, tur: x.tur };
+    const b = x.binaId;
+    say[b] = (say[b] || 0) + 1;
+    if (!son[b] || x.tarih > son[b].tarih) son[b] = { tarih: x.tarih, tur: x.tur };
+    if (x.tur === 'Aylık bakım' && (!bakim[b] || x.tarih > bakim[b])) bakim[b] = x.tarih;
+    if (x.tur === 'Periyodik kontrol') {                       // asansör başına en son kontrol ('' = binadaki tüm asansörler)
+      const m = muayene[b] = muayene[b] || {}, a = x.asansor || '';
+      if (!m[a] || x.tarih > m[a].tarih) m[a] = { asansor: a, tarih: x.tarih, etiket: x.etiket || '' };
+    }
+    if (x.tur === 'Tahsilat / makbuz') String(x.donem || '').split(',').map(d => d.trim()).filter(d => /^\d{4}-\d{2}$/.test(d))
+      .forEach(d => { (odenen[b] = odenen[b] || {})[d] = 1; });
   });
-  const liste = tablo('Binalar').filter(b => b.silindi !== '1').map(b => Object.assign(temiz(b), { sonKayit: son[b.id] || null, kayitSay: say[b.id] || 0 }));
+  const liste = tablo('Binalar').filter(b => b.silindi !== '1').map(b => Object.assign(temiz(b), {
+    sonKayit: son[b.id] || null, kayitSay: say[b.id] || 0, sonBakim: bakim[b.id] || '',
+    muayene: Object.values(muayene[b.id] || {}), odenen: Object.keys(odenen[b.id] || {}).sort().slice(-36)
+  }));
   liste.sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
   return { binalar: liste, personel: personelListe() };
 }
 
 function binaKaydet(g) {
   const v = g.veri || {};
-  if (!String(v.ad || '').trim()) throw new Error('Bina adı boş olamaz.');
   const t = tablo('Binalar');
   let o = v.id ? t.find(x => x.id === v.id) : null;
-  const alanlar = ['ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'silindi', 'konum', 'harita'];
+  if ((!o || 'ad' in v) && !String(v.ad || '').trim()) throw new Error('Bina adı boş olamaz.');
+  const alanlar = ['ad', 'adres', 'semt', 'yonetici', 'yoneticiTel', 'asansorler', 'sozlesme', 'not', 'silindi', 'konum', 'harita', 'aylikUcret', 'yorumIstendi'];
   if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
   else {
     o = { id: yeniId('b'), acan: g.kim || '', olusturma: simdi() };
@@ -150,7 +161,7 @@ function kayitKaydet(g) {
   const t = tablo('Kayitlar');
   if (g.istekId && !v.id) { const ayni = t.find(x => x.istekId === g.istekId); if (ayni) return { kayit: temiz(ayni) }; }
   let o = v.id ? t.find(x => x.id === v.id) : null;
-  const alanlar = ['binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId'];
+  const alanlar = ['binaId', 'tarih', 'tur', 'asansor', 'yapan', 'aciklama', 'parcalar', 'tutar', 'makbuzNo', 'etiket', 'fotolar', 'ekipNotu', 'durakId', 'donem'];
   if (o) { alanlar.forEach(k => { if (k in v) o[k] = v[k]; }); o.guncelleyen = g.kim || ''; o.guncelleme = simdi(); }
   else {
     o = { id: yeniId('k'), acan: g.kim || '', olusturma: simdi(), istekId: g.istekId || '' };

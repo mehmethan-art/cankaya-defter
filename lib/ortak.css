@@ -139,3 +139,4 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--turuncu);outline
 .konum-secili span{font-size:13px;color:var(--soluk);font-variant-numeric:tabular-nums}
 .konum-ikon{font-size:20px}
 .konum-ekle{min-width:72px}
+.rozet.gecmis{background:#fbe9e7;color:#a52a1f}
