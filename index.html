@@ -29,6 +29,12 @@
   .simge svg{width:28px;height:28px}
   .yazi b{display:block;font-size:19px}
   .yazi span{display:block;color:var(--soluk);font-size:14px;margin-top:2px}
+  .sayilar{display:flex!important;flex-wrap:wrap;gap:5px;margin-top:7px!important}
+  .sayilar:empty{display:none!important}
+  .sayilar i{font-style:normal;font-size:13px;font-weight:600;border-radius:999px;padding:2px 9px;background:#eef0f2;color:var(--yazi)}
+  .sayilar i.k{background:#fbe9e7;color:#a52a1f}
+  .sayilar i.u{background:var(--uyari-acik);color:var(--uyari)}
+  .sayilar i.t{background:var(--tamam-acik);color:var(--tamam)}
   .ok2{margin-left:auto;color:var(--soluk);font-size:26px;line-height:1}
 </style>
 </head>
@@ -42,35 +48,60 @@
 
   <a class="secim" href="binalar.html">
     <span class="simge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M11 21v-3h2v3"/></svg></span>
-    <span class="yazi"><b>Bina Defteri</b><span>Bakım, arıza, onarım, makbuz · yöneticiye rapor</span></span>
+    <span class="yazi"><b>Bina Defteri</b><span>Bakım, arıza, onarım, makbuz · yöneticiye rapor</span><span class="sayilar" id="nBina"></span></span>
     <span class="ok2" aria-hidden="true">›</span>
   </a>
 
   <a class="secim" href="takip.html">
     <span class="simge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/><path d="m16 17 2 2 4-4"/></svg></span>
-    <span class="yazi"><b>Takip</b><span>Bu ayın bakımları, muayene etiketleri, tahsilat</span></span>
+    <span class="yazi"><b>Takip</b><span>Bu ayın bakımları, muayene etiketleri, tahsilat</span><span class="sayilar" id="nTakip"></span></span>
     <span class="ok2" aria-hidden="true">›</span>
   </a>
 
   <a class="secim" href="arizalar.html">
     <span class="simge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/></svg></span>
-    <span class="yazi"><b>Arızalar</b><span>Açık arızalar, kim ilgileniyor, ne zamandır bekliyor</span></span>
+    <span class="yazi"><b>Arızalar</b><span>Açık arızalar, kim ilgileniyor, ne zamandır bekliyor</span><span class="sayilar" id="nAriza"></span></span>
     <span class="ok2" aria-hidden="true">›</span>
   </a>
 
   <a class="secim" href="guzergah.html">
     <span class="simge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg></span>
-    <span class="yazi"><b>Güzergah</b><span>Günün adresleri, yapılacak işler, notlar</span></span>
+    <span class="yazi"><b>Güzergah</b><span>Günün adresleri, yapılacak işler, notlar</span><span class="sayilar" id="nGuzergah"></span></span>
     <span class="ok2" aria-hidden="true">›</span>
   </a>
   <a class="secim" href="teklifler.html">
     <span class="simge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
-    <span class="yazi"><b>Yeni İşler</b><span>Teklifler, aranacaklar, kazanılan binalar</span></span>
+    <span class="yazi"><b>Yeni İşler</b><span>Teklifler, aranacaklar, kazanılan binalar</span><span class="sayilar" id="nTeklif"></span></span>
     <span class="ok2" aria-hidden="true">›</span>
   </a>
 </div>
+<script src="lib/ayar.js?v=1"></script>
 <script>
   try { const ad = (localStorage.getItem('ca_kim') || '').trim().split(' ')[0]; if (ad) document.getElementById('selam').textContent = 'Merhaba ' + ad + ', ne yapmak istiyorsunuz?'; } catch (e) {}
+  (function () {   /* günün sayıları: önce son bilinen, sonra canlı */
+    const $ = id => document.getElementById(id);
+    const r = (sinif, yazi) => '<i class="' + sinif + '">' + yazi + '</i>';
+    function ciz(o) {
+      if (!o) return;
+      $('nBina').innerHTML = o.bina ? r('', o.bina + ' bina') : '';
+      $('nTakip').innerHTML = (o.bakimKalan ? r('u', o.bakimKalan + ' bina bakım bekliyor') : o.bina ? r('t', 'Bu ayın bakımları tamam') : '') +
+        (o.muayeneAcil ? r('k', o.muayeneAcil + ' muayene acil') : '') + (o.tahsilatBekleyen ? r('u', o.tahsilatBekleyen + ' tahsilat bekliyor') : '');
+      $('nAriza').innerHTML = o.acikAriza ? (o.acilAriza ? r('k', o.acilAriza + ' acil') : '') + r(o.acilAriza ? '' : 'u', o.acikAriza + ' açık arıza') : r('t', 'Açık arıza yok');
+      $('nGuzergah').innerHTML = o.durakBugun ? r(o.durakKalan ? 'u' : 't', 'Bugün ' + o.durakBugun + ' durak' + (o.durakKalan && o.durakKalan < o.durakBugun ? ' · ' + o.durakKalan + ' kaldı' : o.durakKalan ? '' : ' · hepsi yapıldı')) : '';
+      $('nTeklif').innerHTML = (o.aranacak ? r('u', o.aranacak + ' kişi bugün aranacak') : '') + (o.acikTeklif ? r('', o.acikTeklif + ' açık teklif') : '');
+    }
+    let kod = '', eski = null;
+    try { kod = localStorage.getItem('ca_kod') || ''; eski = JSON.parse(localStorage.getItem('ca_ozet') || 'null'); } catch (e) {}
+    if (!kod || !window.CA_EXEC) return;
+    const bugun = new Date(), b = bugun.getFullYear() + '-' + ('0' + (bugun.getMonth() + 1)).slice(-2) + '-' + ('0' + bugun.getDate()).slice(-2);
+    if (eski && eski.bugun === b) ciz(eski);
+    function yukle() {
+      fetch(window.CA_EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kod: kod, islem: 'ozet' }) })
+        .then(x => x.json()).then(o => { if (!o.ok) return; ciz(o); try { localStorage.setItem('ca_ozet', JSON.stringify(o)); } catch (e) {} }).catch(() => {});
+    }
+    yukle();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) yukle(); });
+  })();
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>

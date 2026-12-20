@@ -48,7 +48,7 @@ function doPost(e) {
   let g;
   try { g = JSON.parse(e.postData.contents); } catch (x) { return cevap({ ok: false, hata: 'Geçersiz istek' }); }
   if (!g || String(g.kod || '') !== String(ayar('KOD'))) return cevap({ ok: false, kodHatali: true, hata: 'Ekip kodu hatalı.' });
-  const islemler = { arizalar, arizaKaydet, teklifler, teklifKaydet, konumCoz, giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
+  const islemler = { ozet, arizalar, arizaKaydet, teklifler, teklifKaydet, konumCoz, giris, personelEkle, binalar, binaKaydet, kayitlar, kayitKaydet, kayitSil, fotoYukle, foto, guzergah, durakKaydet, durakSil, siraKaydet };
   const f = islemler[g.islem];
   if (!f) return cevap({ ok: false, hata: 'Bilinmeyen işlem' });
   const yazma = /Kaydet|Ekle|Sil|Yukle/.test(g.islem);
@@ -337,4 +337,28 @@ function teklifKaydet(g) {
   }
   satirYaz('Teklifler', o);
   return { teklif: temiz(o) };
+}
+
+/* ---------- Ana menü özeti: tek çağrıda günün sayıları ---------- */
+function ozet() {
+  const bugun = Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd'), ay = bugun.slice(0, 7);
+  const bl = binalar().binalar;
+  const yilSonra = t => { const p = String(t).split('-').map(Number); return Utilities.formatDate(new Date(p[0] + 1, p[1] - 1, p[2], 12), 'Europe/Istanbul', 'yyyy-MM-dd'); };
+  const gunSonra = (t, n) => { const p = String(t).split('-').map(Number); return Utilities.formatDate(new Date(p[0], p[1] - 1, p[2] + n, 12), 'Europe/Istanbul', 'yyyy-MM-dd'); };
+  let muayeneAcil = 0;
+  bl.forEach(b => (b.muayene || []).forEach(m => {
+    const son = m.etiket === 'Kırmızı' ? gunSonra(m.tarih, 60) : m.etiket === 'Sarı' ? gunSonra(m.tarih, 120) : yilSonra(m.tarih);
+    if (m.etiket === 'Kırmızı' || m.etiket === 'Sarı' || son < bugun) muayeneAcil++;
+  }));
+  const ACIK = ['Açık', 'Yolda', 'Parça bekleniyor'];
+  const a = tablo('Arizalar').filter(x => x.silindi !== '1' && ACIK.indexOf(x.durum) >= 0);
+  const t = tablo('Teklifler').filter(x => x.silindi !== '1' && ['Görüşülecek', 'Teklif verildi'].indexOf(x.durum) >= 0);
+  const d = tablo('Guzergah').filter(x => x.silindi !== '1' && x.tarih === bugun && x.durum !== 'İptal');
+  return {
+    bugun, bina: bl.length, bakimKalan: bl.filter(b => String(b.sonBakim || '').slice(0, 7) !== ay).length, muayeneAcil,
+    tahsilatBekleyen: bl.filter(b => Number(b.aylikUcret) > 0 && (b.odenen || []).indexOf(ay) < 0).length,
+    acikAriza: a.length, acilAriza: a.filter(x => x.acil === '1').length,
+    acikTeklif: t.length, aranacak: t.filter(x => x.takipTarihi && x.takipTarihi <= bugun).length,
+    durakBugun: d.length, durakKalan: d.filter(x => x.durum !== 'Yapıldı').length
+  };
 }
